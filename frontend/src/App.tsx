@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import { ChangePasswordScreen } from './pages/ChangePasswordScreen.tsx';
 import { ProfileScreen } from './pages/ProfileScreen.tsx';
 import { EditProfileScreen } from './pages/EditProfileScreen.tsx';
+import { SignInScreen } from './pages/SignInScreen.tsx';
 
 const App: React.FC = () => {
   return (
@@ -11,6 +12,7 @@ const App: React.FC = () => {
         <nav className="bg-white shadow p-4 mb-8">
           <div className="max-w-7xl mx-auto flex gap-4">
             <Link to="/" className="text-blue-600 hover:underline">Home</Link>
+            <Link to="/sign-in" className="text-blue-600 hover:underline">Sign In</Link>
             <Link to="/profile" className="text-blue-600 hover:underline">Profile</Link>
             <Link to="/change-password" className="text-blue-600 hover:underline">Change Password</Link>
           </div>
@@ -18,6 +20,7 @@ const App: React.FC = () => {
         <main className="max-w-7xl mx-auto px-4">
           <Routes>
             <Route path="/" element={<div>Welcome to Gym Class Booking</div>} />
+            <Route path="/sign-in" element={<SignInScreen />} />
             <Route path="/profile" element={<ProfileScreen />} />
             <Route path="/profile/edit" element={<EditProfileScreen />} />
             <Route path="/change-password" element={<ChangePasswordScreen />} />

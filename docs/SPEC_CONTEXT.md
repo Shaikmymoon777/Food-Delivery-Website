@@ -11,7 +11,7 @@ _Everything the spec engine used and produced for this project, rendered from wh
 | Requirements | r1 | Mymoon Shaik | 2026-12-29 |
 | Design | r1 | Mymoon Shaik | 2026-12-29 |
 
-**Modules:** 3 · **Stories:** 11 · **Built:** 1 of 11 · **Decisions:** 34
+**Modules:** 3 · **Stories:** 11 · **Built:** 2 of 11 · **Decisions:** 34
 
 ## What it is
 
@@ -125,7 +125,7 @@ As a Member, I want to manage my account credentials, so that I can keep my acco
 
 #### S-2 — User Profile Management
 
-As a Member, I want to view and edit my profile details, so that my personal information is accurate. _(priority must, release 1, not built yet; covers FR-002)_
+As a Member, I want to view and edit my profile details, so that my personal information is accurate. _(priority must, release 1, built in `bec6b5679e`; covers FR-002)_
 
 - The system shall maintain a user profile associated with an account containing full name and phone number. — tests TC-2.1
 - When an account owner opens the Profile Screen, the system shall display current profile details including full name, email, phone number, and account role, with options to edit details or sign out. — tests TC-2.2

@@ -23,3 +23,11 @@ def delete_session(db: Session, session_id: int):
     if db_session:
         db.delete(db_session)
         db.commit()
+
+def delete_expired_sessions(db: Session, now) -> int:
+    expired = db.query(DBSession).filter(DBSession.expires_at <= now).all()
+    count = len(expired)
+    for session in expired:
+        db.delete(session)
+    db.commit()
+    return count

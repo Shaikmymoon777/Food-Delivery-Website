@@ -41,7 +41,7 @@ export const ProfileScreen: React.FC = () => {
       localStorage.removeItem('accountId');
       localStorage.removeItem('sessionId');
       localStorage.removeItem('profileId');
-      navigate('/');
+      navigate('/sign-in');
     }
   };
 
