@@ -11,7 +11,7 @@ _Everything the spec engine used and produced for this project, rendered from wh
 | Requirements | r1 | Mymoon Shaik | 2026-12-29 |
 | Design | r1 | Mymoon Shaik | 2026-12-29 |
 
-**Modules:** 3 · **Stories:** 11 · **Built:** 0 of 11 · **Decisions:** 34
+**Modules:** 3 · **Stories:** 11 · **Built:** 1 of 11 · **Decisions:** 34
 
 ## What it is
 
@@ -110,7 +110,7 @@ A gym class booking app. Members book and cancel classes, and trainers see who i
 
 #### S-1 — Account Management
 
-As a Member, I want to manage my account credentials, so that I can keep my account secure. _(priority must, release 1, not built yet; covers FR-001)_
+As a Member, I want to manage my account credentials, so that I can keep my account secure. _(priority must, release 1, built in `c425b5cd0a`; covers FR-001)_
 
 - The system shall maintain an account with an email address, password hash, role, active status, and creation date and time. — tests TC-1.1
 - The system shall enforce that every account is assigned a role of either Member or Trainer. — tests TC-1.2
