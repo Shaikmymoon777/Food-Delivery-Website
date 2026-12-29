@@ -56,6 +56,9 @@ export const ClassDetailsScreen: React.FC = () => {
         <h1 className="text-2xl font-bold">{gymClass.name}</h1>
         {gymClass.status === 'Scheduled' && (
           <div className="flex gap-2">
+            <Link to={`/classes/${gymClass.id}/book`} className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700">
+              Book Spot
+            </Link>
             <Link to={`/classes/${gymClass.id}/edit`} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
               Edit Class
             </Link>

@@ -9,6 +9,8 @@ import { CreateClassScreen } from './pages/CreateClassScreen.tsx';
 import { ClassDetailsScreen } from './pages/ClassDetailsScreen.tsx';
 import { EditClassScreen } from './pages/EditClassScreen.tsx';
 import { NotificationsScreen } from './pages/NotificationsScreen.tsx';
+import { ClassBookingScreen } from './pages/ClassBookingScreen.tsx';
+import { MyBookingsScreen } from './pages/MyBookingsScreen.tsx';
 
 const App: React.FC = () => {
   return (
@@ -21,6 +23,7 @@ const App: React.FC = () => {
             <Link to="/profile" className="text-blue-600 hover:underline">Profile</Link>
             <Link to="/change-password" className="text-blue-600 hover:underline">Change Password</Link>
             <Link to="/classes" className="text-blue-600 hover:underline">Classes</Link>
+            <Link to="/my-bookings" className="text-blue-600 hover:underline">My Bookings</Link>
             <Link to="/notifications" className="text-blue-600 hover:underline">Notifications</Link>
           </div>
         </nav>
@@ -35,6 +38,8 @@ const App: React.FC = () => {
             <Route path="/classes/create" element={<CreateClassScreen />} />
             <Route path="/classes/:id" element={<ClassDetailsScreen />} />
             <Route path="/classes/:id/edit" element={<EditClassScreen />} />
+            <Route path="/classes/:id/book" element={<ClassBookingScreen />} />
+            <Route path="/my-bookings" element={<MyBookingsScreen />} />
             <Route path="/notifications" element={<NotificationsScreen />} />
           </Routes>
         </main>

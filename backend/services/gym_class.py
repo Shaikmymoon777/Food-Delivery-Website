@@ -3,19 +3,9 @@ from fastapi import HTTPException, status
 from datetime import datetime, timezone
 from backend.crud.gym_class import create_gym_class, get_gym_class_by_id, get_gym_classes, update_gym_class
 from backend.crud.user_profile import get_user_profile_by_account_id, get_user_profile_by_id
+from backend.crud.booking import count_confirmed_bookings, get_confirmed_bookings_by_class, update_booking_status
 from backend.models.account import Account
-
-from sqlalchemy import text
-
-def get_confirmed_bookings_count(db: Session, gym_class_id: int) -> int:
-    try:
-        result = db.execute(
-            text("SELECT COUNT(*) FROM bookings WHERE gym_class_id = :gym_class_id AND status = 'Confirmed'"),
-            {"gym_class_id": gym_class_id}
-        ).scalar()
-        return result or 0
-    except Exception:
-        return 0
+from backend.crud.in_app_notification import create_in_app_notification
 
 def create_class_service(db: Session, current_user: Account, name: str, description: str | None, start_time: datetime, duration_minutes: int, capacity: int, cancellation_deadline_hours: float):
     if capacity < 1:
@@ -84,7 +74,7 @@ def update_class_service(db: Session, current_user: Account, gym_class_id: int, 
     if "capacity" in update_data and update_data["capacity"] is not None:
         if update_data["capacity"] < 1:
             raise HTTPException(status_code=400, detail="capacity is not null and capacity < 1")
-        confirmed_bookings = get_confirmed_bookings_count(db, gym_class_id)
+        confirmed_bookings = count_confirmed_bookings(db, gym_class_id)
         if update_data["capacity"] < confirmed_bookings:
             raise HTTPException(status_code=409, detail="capacity is not null and capacity < number of existing confirmed bookings")
             
@@ -93,8 +83,6 @@ def update_class_service(db: Session, current_user: Account, gym_class_id: int, 
             raise HTTPException(status_code=400, detail="cancellationDeadlineHours is not null and cancellationDeadlineHours < 0")
             
     return update_gym_class(db, c, **update_data)
-
-from backend.crud.in_app_notification import create_in_app_notification
 
 def cancel_class_service(db: Session, current_user: Account, gym_class_id: int):
     c = get_gym_class_by_id(db, gym_class_id)
@@ -115,20 +103,12 @@ def cancel_class_service(db: Session, current_user: Account, gym_class_id: int):
     now = datetime.now(timezone.utc)
     
     try:
-        members = db.execute(
-            text("SELECT member_id FROM bookings WHERE gym_class_id = :gym_class_id AND status = 'Confirmed'"),
-            {"gym_class_id": gym_class_id}
-        ).fetchall()
-        
-        db.execute(
-            text("UPDATE bookings SET status = 'Cancelled', cancelled_at = :now WHERE gym_class_id = :gym_class_id AND status = 'Confirmed'"),
-            {"now": now, "gym_class_id": gym_class_id}
-        )
-        
+        bookings = get_confirmed_bookings_by_class(db, gym_class_id)
+        for b in bookings:
+            update_booking_status(db, b, "Cancelled", now)
+            create_in_app_notification(db, b.member_id, "class_booking_cancelled_due_to_class_cancellation", "class_booking_cancelled_due_to_class_cancellation")
+            
         create_in_app_notification(db, profile.account_id, "notify_trainer_class_cancelled", "notify_trainer_class_cancelled")
-        
-        for member in members:
-            create_in_app_notification(db, member[0], "class_booking_cancelled_due_to_class_cancellation", "class_booking_cancelled_due_to_class_cancellation")
         db.commit()
     except Exception:
         db.rollback()

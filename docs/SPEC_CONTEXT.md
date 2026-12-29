@@ -11,7 +11,7 @@ _Everything the spec engine used and produced for this project, rendered from wh
 | Requirements | r1 | Mymoon Shaik | 2026-12-29 |
 | Design | r1 | Mymoon Shaik | 2026-12-29 |
 
-**Modules:** 3 · **Stories:** 11 · **Built:** 7 of 11 · **Decisions:** 34
+**Modules:** 3 · **Stories:** 11 · **Built:** 8 of 11 · **Decisions:** 34
 
 ## What it is
 
@@ -268,7 +268,7 @@ As a Trainer, I want to cancel or complete gym classes, so that class records ac
 
 #### S-8 — Gym Class Notifications
 
-As a Trainer, I want to receive notifications for class cancellations and upcoming sessions, so that I stay up to date with my schedule. _(priority should, release 2, not built yet; covers FR-008)_
+As a Trainer, I want to receive notifications for class cancellations and upcoming sessions, so that I stay up to date with my schedule. _(priority should, release 2, built in `8777eaf4b1`; covers FR-008)_
 
 - When a gym class is cancelled, the system shall send an in-app notification to the trainer. — tests TC-8.1
 - When the scheduled reminder time before a class session is reached, the system shall send an upcoming class reminder push notification to the trainer. — tests TC-8.2
