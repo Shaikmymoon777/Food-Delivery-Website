@@ -13,3 +13,4 @@ _Rendered from the build r1. Do not edit by hand._
 | S-7 | Gym Class Cancellation and Completion | Passed | 61d8fe5374 |
 | S-8 | Gym Class Notifications | Passed | 8777eaf4b1 |
 | S-9 | Booking Management | Passed | 770d42be22 |
+| S-10 | Class Attendance Roster | Passed | b34ee81440 |

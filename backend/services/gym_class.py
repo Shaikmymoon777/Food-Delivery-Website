@@ -106,7 +106,7 @@ def cancel_class_service(db: Session, current_user: Account, gym_class_id: int):
         bookings = get_confirmed_bookings_by_class(db, gym_class_id)
         for b in bookings:
             update_booking_status(db, b, "Cancelled", now)
-            create_in_app_notification(db, b.member_id, "class_booking_cancelled_due_to_class_cancellation", "class_booking_cancelled_due_to_class_cancellation")
+            create_in_app_notification(db, b.member_id, "Class booking cancelled due to class cancellation", "Class booking cancelled due to class cancellation")
             
         create_in_app_notification(db, profile.account_id, "notify_trainer_class_cancelled", "notify_trainer_class_cancelled")
         db.commit()

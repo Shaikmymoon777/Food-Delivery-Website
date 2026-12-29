@@ -11,7 +11,7 @@ _Everything the spec engine used and produced for this project, rendered from wh
 | Requirements | r1 | Mymoon Shaik | 2026-12-29 |
 | Design | r1 | Mymoon Shaik | 2026-12-29 |
 
-**Modules:** 3 · **Stories:** 11 · **Built:** 9 of 11 · **Decisions:** 34
+**Modules:** 3 · **Stories:** 11 · **Built:** 10 of 11 · **Decisions:** 34
 
 ## What it is
 
@@ -357,7 +357,7 @@ As a Member, I want to book and cancel spots in gym classes, so that I can atten
 
 #### S-10 — Class Attendance Roster
 
-As a Trainer, I want to view the attendance roster for my scheduled gym class, so that I know who is attending and how many spots remain. _(priority should, release 2, not built yet; covers FR-010)_
+As a Trainer, I want to view the attendance roster for my scheduled gym class, so that I know who is attending and how many spots remain. _(priority should, release 2, built in `b34ee81440`; covers FR-010)_
 
 - When a trainer requests the attendance roster for a scheduled gym class, the system shall compile and display a complete list of confirmed attendees and remaining capacity. — tests TC-10.1
 - The system shall present the Class Attendee List Screen showing the assigned trainer the list of members confirmed to attend the specific scheduled gym class. — tests TC-10.2

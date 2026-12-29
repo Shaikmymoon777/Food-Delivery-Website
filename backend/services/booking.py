@@ -41,7 +41,7 @@ def book_class_service(db: Session, current_user: Account, gym_class_id: int):
     now = datetime.now(timezone.utc)
     booking = create_booking(db, gym_class_id, current_user.id, now)
     
-    create_in_app_notification(db, current_user.id, "class_booking_confirmed", "class_booking_confirmed")
+    create_in_app_notification(db, current_user.id, "Class booking confirmed", "Class booking confirmed")
     
     return booking
 
@@ -103,6 +103,6 @@ def cancel_booking_service(db: Session, current_user: Account, booking_id: int):
     now = datetime.now(timezone.utc)
     updated_booking = update_booking_status(db, booking, "Cancelled", now)
     
-    create_in_app_notification(db, current_user.id, "class_booking_cancelled", "class_booking_cancelled")
+    create_in_app_notification(db, current_user.id, "Class booking cancelled", "Class booking cancelled")
     
     return updated_booking
