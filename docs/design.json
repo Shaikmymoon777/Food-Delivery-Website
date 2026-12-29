@@ -1,0 +1,5654 @@
+{
+  "hld": {
+    "overview": "The accounts module delivers authentication, role assignment, profile management, session tracking, and account lifecycle transitions for the gym class booking platform. It exposes RESTful APIs consumed by the mobile application and backed by a relational database.",
+    "components": [
+      {
+        "name": "Account Management API",
+        "responsibility": "Handles member and trainer registration, trainer pre-provisioning, password reset link requests, and credential updates."
+      },
+      {
+        "name": "Profile API",
+        "responsibility": "Provides endpoints to view and update personal contact details including full name and phone number."
+      },
+      {
+        "name": "Session and Authentication API",
+        "responsibility": "Authenticates user credentials, generates active sessions, verifies validity, and revokes sessions upon sign-out."
+      },
+      {
+        "name": "Lifecycle and Notification Service",
+        "responsibility": "Enforces state transitions between Active and Deactivated and emits lifecycle and security email notifications."
+      },
+      {
+        "name": "Gym Class API",
+        "responsibility": "Handles class creation, schedule browsing, details retrieval, class modifications, cancellations, and status completions."
+      },
+      {
+        "name": "Notification Service",
+        "responsibility": "Records in-app notifications for class cancellations and handles push notifications for upcoming class reminders."
+      },
+      {
+        "name": "Class Reminder Job",
+        "responsibility": "Periodically evaluates scheduled gym classes nearing start time and triggers push reminders to assigned trainers."
+      },
+      {
+        "name": "BookingRouter",
+        "responsibility": "Exposes HTTP endpoints for members to reserve class spots, view upcoming and past bookings, and cancel existing bookings."
+      },
+      {
+        "name": "AttendanceRouter",
+        "responsibility": "Exposes HTTP endpoints for trainers to view attendee rosters and remaining capacity for classes they instruct."
+      },
+      {
+        "name": "BookingService",
+        "responsibility": "Enforces booking rules such as capacity checks, duplicate booking prevention, cancellation deadline enforcement, and cascading cancellations when classes are cancelled."
+      }
+    ],
+    "data_flow": "Mobile clients send HTTP requests to the FastAPI backend. Requests are authenticated against active session tokens stored in the database. Successful credential changes, provisioning, and deactivations trigger outbound email notifications via the notification service.",
+    "tech_stack": [
+      "Python",
+      "FastAPI",
+      "SQLAlchemy",
+      "PostgreSQL",
+      "React",
+      "TypeScript"
+    ]
+  },
+  "lld": {
+    "endpoints": [
+      {
+        "method": "POST",
+        "path": "/api/gym_classes",
+        "purpose": "When a trainer creates a gym class via the Create Class Screen, the system shall record its name, description, assigned trainer, start time, duration in minutes, capacity, and cancellation deadline in hours, setting its status to Scheduled. Refuses if caller is not a trainer, if capacity is less than 1, if cancellation deadline is less than 0 or missing, or if start time is not in the future.",
+        "request": {
+          "name": "string",
+          "description": "string|null",
+          "startTime": "datetime",
+          "durationMinutes": "integer",
+          "capacity": "integer",
+          "cancellationDeadlineHours": "number"
+        },
+        "response": {
+          "id": "integer",
+          "name": "string",
+          "description": "string|null",
+          "trainerId": "integer",
+          "startTime": "datetime",
+          "durationMinutes": "integer",
+          "capacity": "integer",
+          "cancellationDeadlineHours": "number",
+          "status": "Scheduled"
+        },
+        "success_status": 201,
+        "access": "trainer",
+        "owner": "S-6",
+        "errors": [
+          "401: caller is not signed in",
+          "403: caller role != trainer",
+          "400: capacity < 1",
+          "400: cancellationDeadlineHours < 0 or cancellationDeadlineHours is null",
+          "400: startTime <= current_time"
+        ],
+        "stories": [
+          "S-6"
+        ],
+        "request_fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string|null",
+            "required": false
+          },
+          {
+            "name": "startTime",
+            "type": "datetime",
+            "required": true
+          },
+          {
+            "name": "durationMinutes",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "capacity",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "cancellationDeadlineHours",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string|null",
+            "required": false
+          },
+          {
+            "name": "trainerId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "startTime",
+            "type": "datetime",
+            "required": true
+          },
+          {
+            "name": "durationMinutes",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "capacity",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "cancellationDeadlineHours",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not signed in",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 403,
+            "condition": "caller role != trainer",
+            "check": "role"
+          },
+          {
+            "status": 400,
+            "condition": "capacity < 1",
+            "check": "invalid_input"
+          },
+          {
+            "status": 400,
+            "condition": "cancellationDeadlineHours < 0 or cancellationDeadlineHours is null",
+            "check": "invalid_input"
+          },
+          {
+            "status": 400,
+            "condition": "startTime <= current_time",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "role",
+          "invalid_input"
+        ],
+        "owner_field": "trainer_id",
+        "transition": {
+          "table": "gym_classes",
+          "from": "Scheduled",
+          "to": "Scheduled"
+        },
+        "sends": []
+      },
+      {
+        "method": "GET",
+        "path": "/api/gym_classes",
+        "purpose": "When a user views the Class Schedule Screen, the system shall display upcoming scheduled gym classes filtered by date and time. Allowed for Trainer and Member roles.",
+        "request": {
+          "startDate": "datetime|null",
+          "endDate": "datetime|null"
+        },
+        "response": [
+          {
+            "id": "integer",
+            "name": "string",
+            "description": "string|null",
+            "trainerId": "integer",
+            "trainerName": "string",
+            "startTime": "datetime",
+            "durationMinutes": "integer",
+            "capacity": "integer",
+            "cancellationDeadlineHours": "number",
+            "status": "Scheduled|Cancelled|Completed"
+          }
+        ],
+        "success_status": 200,
+        "access": "signed-in",
+        "owner": "S-6",
+        "errors": [
+          "401: caller is not signed in"
+        ],
+        "stories": [
+          "S-6"
+        ],
+        "request_fields": [
+          {
+            "name": "startDate",
+            "type": "datetime|null",
+            "required": false
+          },
+          {
+            "name": "endDate",
+            "type": "datetime|null",
+            "required": false
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "items[].id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "items[].name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "items[].description",
+            "type": "string|null",
+            "required": false
+          },
+          {
+            "name": "items[].trainerId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "items[].trainerName",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "items[].startTime",
+            "type": "datetime",
+            "required": true
+          },
+          {
+            "name": "items[].durationMinutes",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "items[].capacity",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "items[].cancellationDeadlineHours",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "items[].status",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not signed in",
+            "check": "not_signed_in"
+          }
+        ],
+        "check_order": [
+          "not_signed_in"
+        ],
+        "owner_field": "trainer_id",
+        "transition": null,
+        "sends": []
+      },
+      {
+        "method": "GET",
+        "path": "/api/gym_classes/{id}",
+        "purpose": "When a user selects a gym class on the Class Details Screen, the system shall show the gym class name, description, trainer name, start time, duration, attendee capacity, and cancellation deadline. Allowed for Trainer and Member roles.",
+        "request": {},
+        "response": {
+          "id": "integer",
+          "name": "string",
+          "description": "string|null",
+          "trainerId": "integer",
+          "trainerName": "string",
+          "startTime": "datetime",
+          "durationMinutes": "integer",
+          "capacity": "integer",
+          "cancellationDeadlineHours": "number",
+          "status": "Scheduled|Cancelled|Completed"
+        },
+        "success_status": 200,
+        "access": "signed-in",
+        "owner": "S-6",
+        "errors": [
+          "401: caller is not signed in",
+          "404: gym_class not found"
+        ],
+        "stories": [
+          "S-6"
+        ],
+        "request_fields": [],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string|null",
+            "required": false
+          },
+          {
+            "name": "trainerId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "trainerName",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "startTime",
+            "type": "datetime",
+            "required": true
+          },
+          {
+            "name": "durationMinutes",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "capacity",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "cancellationDeadlineHours",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not signed in",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 404,
+            "condition": "gym_class not found",
+            "check": "not_found"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "not_found"
+        ],
+        "owner_field": "trainer_id",
+        "transition": null,
+        "sends": []
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/gym_classes/{id}",
+        "purpose": "When a trainer updates gym class details via the Edit Class Screen, the system shall save the changes. Refuses if caller is not a trainer, if gym class does not exist, if the class does not belong to the trainer, if status is Cancelled or Completed, or if capacity is reduced below 1. If a trainer edits a class to set capacity below the number of existing confirmed bookings, then the system shall disallow reducing capacity below the number of existing confirmed bookings.",
+        "request": {
+          "name": "string|null",
+          "description": "string|null",
+          "startTime": "datetime|null",
+          "durationMinutes": "integer|null",
+          "capacity": "integer|null",
+          "cancellationDeadlineHours": "number|null"
+        },
+        "response": {
+          "id": "integer",
+          "name": "string",
+          "description": "string|null",
+          "trainerId": "integer",
+          "startTime": "datetime",
+          "durationMinutes": "integer",
+          "capacity": "integer",
+          "cancellationDeadlineHours": "number",
+          "status": "Scheduled"
+        },
+        "success_status": 200,
+        "access": "trainer",
+        "owner": "S-6",
+        "errors": [
+          "401: caller is not signed in",
+          "403: caller role != trainer",
+          "404: gym_class not found",
+          "403: gym_class.trainer_id != caller profile id",
+          "409: gym_class.status == Cancelled or gym_class.status == Completed",
+          "409: capacity is not null and capacity < number of existing confirmed bookings",
+          "400: capacity is not null and capacity < 1",
+          "400: cancellationDeadlineHours is not null and cancellationDeadlineHours < 0"
+        ],
+        "stories": [
+          "S-6",
+          "S-9"
+        ],
+        "request_fields": [
+          {
+            "name": "name",
+            "type": "string|null",
+            "required": false
+          },
+          {
+            "name": "description",
+            "type": "string|null",
+            "required": false
+          },
+          {
+            "name": "startTime",
+            "type": "datetime|null",
+            "required": false
+          },
+          {
+            "name": "durationMinutes",
+            "type": "integer|null",
+            "required": false
+          },
+          {
+            "name": "capacity",
+            "type": "integer|null",
+            "required": false
+          },
+          {
+            "name": "cancellationDeadlineHours",
+            "type": "number|null",
+            "required": false
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string|null",
+            "required": false
+          },
+          {
+            "name": "trainerId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "startTime",
+            "type": "datetime",
+            "required": true
+          },
+          {
+            "name": "durationMinutes",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "capacity",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "cancellationDeadlineHours",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not signed in",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 403,
+            "condition": "caller role != trainer",
+            "check": "role"
+          },
+          {
+            "status": 404,
+            "condition": "gym_class not found",
+            "check": "not_found"
+          },
+          {
+            "status": 403,
+            "condition": "gym_class.trainer_id != caller profile id",
+            "check": "not_owner"
+          },
+          {
+            "status": 409,
+            "condition": "gym_class.status == Cancelled or gym_class.status == Completed",
+            "check": "state"
+          },
+          {
+            "status": 409,
+            "condition": "capacity is not null and capacity < number of existing confirmed bookings",
+            "check": "state"
+          },
+          {
+            "status": 400,
+            "condition": "capacity is not null and capacity < 1",
+            "check": "invalid_input"
+          },
+          {
+            "status": 400,
+            "condition": "cancellationDeadlineHours is not null and cancellationDeadlineHours < 0",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "role",
+          "not_found",
+          "not_owner",
+          "state",
+          "invalid_input"
+        ],
+        "owner_field": "trainer_id",
+        "transition": {
+          "table": "gym_classes",
+          "from": "Scheduled",
+          "to": "Scheduled"
+        },
+        "sends": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/gym_classes/{id}/cancel",
+        "purpose": "When a trainer calls off a scheduled class before its scheduled start time, the system shall move the gym class from Scheduled to Cancelled and record an in-app notification to the trainer. Refuses if caller is not a trainer, if the class does not exist, if not owned by the trainer, or if status is not Scheduled. When a trainer cancels an entire gym class, the system shall automatically transition all confirmed bookings for that class to Cancelled.",
+        "request": {},
+        "response": {
+          "id": "integer",
+          "status": "Cancelled",
+          "message": "string"
+        },
+        "success_status": 200,
+        "access": "trainer",
+        "owner": "S-7",
+        "errors": [
+          "401: caller is not signed in",
+          "403: caller role != trainer",
+          "404: gym_class not found",
+          "403: gym_class.trainer_id != caller profile id",
+          "409: gym_class.status != Scheduled"
+        ],
+        "stories": [
+          "S-7",
+          "S-8",
+          "S-9",
+          "S-11"
+        ],
+        "request_fields": [],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "message",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not signed in",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 403,
+            "condition": "caller role != trainer",
+            "check": "role"
+          },
+          {
+            "status": 404,
+            "condition": "gym_class not found",
+            "check": "not_found"
+          },
+          {
+            "status": 403,
+            "condition": "gym_class.trainer_id != caller profile id",
+            "check": "not_owner"
+          },
+          {
+            "status": 409,
+            "condition": "gym_class.status != Scheduled",
+            "check": "state"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "role",
+          "not_found",
+          "not_owner",
+          "state"
+        ],
+        "owner_field": "trainer_id",
+        "transition": {
+          "table": "gym_classes",
+          "from": "Scheduled",
+          "to": "Cancelled"
+        },
+        "sends": [
+          {
+            "kind": "in_app",
+            "message": "notify_trainer_class_cancelled",
+            "to": "trainer_id",
+            "when": "on success",
+            "served_by": "GET /api/in_app_notifications"
+          },
+          {
+            "kind": "in_app",
+            "message": "class_booking_cancelled_due_to_class_cancellation",
+            "to": "member",
+            "when": "on success",
+            "served_by": "GET /api/in_app_notifications"
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/gym_classes/{id}/complete",
+        "purpose": "When a class session has taken place and ended, the system shall move the gym class from Scheduled to Completed. Refuses if caller is not a trainer, if the class does not exist, if not owned by the trainer, or if status is not Scheduled.",
+        "request": {},
+        "response": {
+          "id": "integer",
+          "status": "Completed",
+          "message": "string"
+        },
+        "success_status": 200,
+        "access": "trainer",
+        "owner": "S-7",
+        "errors": [
+          "401: caller is not signed in",
+          "403: caller role != trainer",
+          "404: gym_class not found",
+          "403: gym_class.trainer_id != caller profile id",
+          "409: gym_class.status != Scheduled"
+        ],
+        "stories": [
+          "S-7"
+        ],
+        "request_fields": [],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "message",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not signed in",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 403,
+            "condition": "caller role != trainer",
+            "check": "role"
+          },
+          {
+            "status": 404,
+            "condition": "gym_class not found",
+            "check": "not_found"
+          },
+          {
+            "status": 403,
+            "condition": "gym_class.trainer_id != caller profile id",
+            "check": "not_owner"
+          },
+          {
+            "status": 409,
+            "condition": "gym_class.status != Scheduled",
+            "check": "state"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "role",
+          "not_found",
+          "not_owner",
+          "state"
+        ],
+        "owner_field": "trainer_id",
+        "transition": {
+          "table": "gym_classes",
+          "from": "Scheduled",
+          "to": "Completed"
+        },
+        "sends": []
+      },
+      {
+        "method": "GET",
+        "path": "/api/in_app_notifications",
+        "purpose": "Retrieves the list of in-app notifications for the signed-in user, including class cancellation notices.",
+        "request": {},
+        "response": [
+          {
+            "id": "integer",
+            "title": "string",
+            "content": "string",
+            "createdAt": "datetime"
+          }
+        ],
+        "success_status": 200,
+        "access": "signed-in",
+        "owner": "S-8",
+        "errors": [
+          "401: caller is not signed in"
+        ],
+        "stories": [
+          "S-8",
+          "S-11"
+        ],
+        "request_fields": [],
+        "response_fields": [
+          {
+            "name": "items[].id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "items[].title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "items[].content",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "items[].createdAt",
+            "type": "datetime",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not signed in",
+            "check": "not_signed_in"
+          }
+        ],
+        "check_order": [
+          "not_signed_in"
+        ],
+        "owner_field": "user_id",
+        "transition": null,
+        "sends": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/bookings",
+        "purpose": "When an active member books a spot in a scheduled gym class, the system records a Booking with status Confirmed, gym_class, member, and booked_at. Refuses if the caller is not signed in, is not a member (403), if the gym class does not exist (404), if the member account is not active (409), if the gym class has already started, is completed, or is cancelled (409), if the member already has an active confirmed booking for the same gym class (409), or if active confirmed bookings have reached class capacity (409). Sends an in-app notification confirming the booking.",
+        "request": {
+          "gymClassId": "integer"
+        },
+        "response": {
+          "id": "integer",
+          "gymClassId": "integer",
+          "memberId": "integer",
+          "status": "Confirmed",
+          "bookedAt": "datetime",
+          "cancelledAt": "datetime|null"
+        },
+        "success_status": 201,
+        "access": "member",
+        "owner": "S-9",
+        "errors": [
+          "401: caller is not signed in",
+          "403: caller is not a member",
+          "404: gym class does not exist",
+          "409: member account is not active",
+          "409: gym class has already started, is completed, or is cancelled",
+          "409: member already has an active confirmed booking for the same gym class",
+          "409: active confirmed bookings have reached class capacity",
+          "400: gymClassId is not a valid positive integer"
+        ],
+        "stories": [
+          "S-9",
+          "S-11"
+        ],
+        "request_fields": [
+          {
+            "name": "gymClassId",
+            "type": "integer",
+            "required": true
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "gymClassId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "memberId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "bookedAt",
+            "type": "datetime",
+            "required": true
+          },
+          {
+            "name": "cancelledAt",
+            "type": "datetime|null",
+            "required": false
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not signed in",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 403,
+            "condition": "caller is not a member",
+            "check": "role"
+          },
+          {
+            "status": 404,
+            "condition": "gym class does not exist",
+            "check": "not_found"
+          },
+          {
+            "status": 409,
+            "condition": "member account is not active",
+            "check": "state"
+          },
+          {
+            "status": 409,
+            "condition": "gym class has already started, is completed, or is cancelled",
+            "check": "state"
+          },
+          {
+            "status": 409,
+            "condition": "member already has an active confirmed booking for the same gym class",
+            "check": "state"
+          },
+          {
+            "status": 409,
+            "condition": "active confirmed bookings have reached class capacity",
+            "check": "state"
+          },
+          {
+            "status": 400,
+            "condition": "gymClassId is not a valid positive integer",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "role",
+          "not_found",
+          "state",
+          "invalid_input"
+        ],
+        "owner_field": "member_id",
+        "transition": null,
+        "sends": [
+          {
+            "kind": "in_app",
+            "message": "class_booking_confirmed",
+            "to": "member",
+            "when": "on success",
+            "served_by": "GET /api/in_app_notifications"
+          }
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/api/bookings",
+        "purpose": "When a member views own bookings, the system displays upcoming and past class bookings with their current status, class details, and cancellation deadlines on the My Bookings Screen. Refuses if caller is not signed in (401), caller is a Trainer (403), or if a Member tries to view bookings that are not their own (403).",
+        "request": {
+          "memberId": "integer|null"
+        },
+        "response": [
+          {
+            "id": "integer",
+            "gymClassId": "integer",
+            "gymClassName": "string",
+            "startTime": "datetime",
+            "cancellationDeadlineHours": "number",
+            "memberId": "integer",
+            "status": "Confirmed|Cancelled",
+            "bookedAt": "datetime",
+            "cancelledAt": "datetime|null"
+          }
+        ],
+        "success_status": 200,
+        "access": "member",
+        "owner": "S-9",
+        "errors": [
+          "401: caller is not signed in",
+          "403: caller is not a member",
+          "403: member tries to view bookings that are not their own",
+          "400: memberId query parameter is invalid"
+        ],
+        "stories": [
+          "S-9"
+        ],
+        "request_fields": [
+          {
+            "name": "memberId",
+            "type": "integer|null",
+            "required": false
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "[].id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "[].gymClassId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "[].gymClassName",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "[].startTime",
+            "type": "datetime",
+            "required": true
+          },
+          {
+            "name": "[].cancellationDeadlineHours",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "[].memberId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "[].status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "[].bookedAt",
+            "type": "datetime",
+            "required": true
+          },
+          {
+            "name": "[].cancelledAt",
+            "type": "datetime|null",
+            "required": false
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not signed in",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 403,
+            "condition": "caller is not a member",
+            "check": "role"
+          },
+          {
+            "status": 403,
+            "condition": "member tries to view bookings that are not their own",
+            "check": "not_owner"
+          },
+          {
+            "status": 400,
+            "condition": "memberId query parameter is invalid",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "role",
+          "not_owner",
+          "invalid_input"
+        ],
+        "owner_field": "member_id",
+        "transition": null,
+        "sends": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/bookings/{id}/cancel",
+        "purpose": "When a member chooses to cancel their booking before the cancellation deadline, the system transitions the Booking status from Confirmed to Cancelled and records cancelled_at. Refuses if caller is not signed in (401), caller is a Trainer (403), the booking does not exist (404), the booking does not belong to the member (403), the member account is not active (409), the booking status is not Confirmed (409), or remaining time before gym class start time is less than class cancellation deadline hours (409). Sends an in-app notification confirming booking cancellation.",
+        "request": {},
+        "response": {
+          "id": "integer",
+          "gymClassId": "integer",
+          "memberId": "integer",
+          "status": "Cancelled",
+          "bookedAt": "datetime",
+          "cancelledAt": "datetime"
+        },
+        "success_status": 200,
+        "access": "member",
+        "owner": "S-9",
+        "errors": [
+          "401: caller is not signed in",
+          "403: caller is not a member",
+          "404: booking does not exist",
+          "403: member tries to cancel a booking that is not their own",
+          "409: member account is not active",
+          "409: booking status is not Confirmed",
+          "409: remaining time before class start time is less than cancellation deadline hours"
+        ],
+        "stories": [
+          "S-9",
+          "S-11"
+        ],
+        "request_fields": [],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "gymClassId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "memberId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "bookedAt",
+            "type": "datetime",
+            "required": true
+          },
+          {
+            "name": "cancelledAt",
+            "type": "datetime",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not signed in",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 403,
+            "condition": "caller is not a member",
+            "check": "role"
+          },
+          {
+            "status": 404,
+            "condition": "booking does not exist",
+            "check": "not_found"
+          },
+          {
+            "status": 403,
+            "condition": "member tries to cancel a booking that is not their own",
+            "check": "not_owner"
+          },
+          {
+            "status": 409,
+            "condition": "member account is not active",
+            "check": "state"
+          },
+          {
+            "status": 409,
+            "condition": "booking status is not Confirmed",
+            "check": "state"
+          },
+          {
+            "status": 409,
+            "condition": "remaining time before class start time is less than cancellation deadline hours",
+            "check": "state"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "role",
+          "not_found",
+          "not_owner",
+          "state"
+        ],
+        "owner_field": "member_id",
+        "transition": {
+          "table": "bookings",
+          "from": "Confirmed",
+          "to": "Cancelled"
+        },
+        "sends": [
+          {
+            "kind": "in_app",
+            "message": "class_booking_cancelled",
+            "to": "member",
+            "when": "on success",
+            "served_by": "GET /api/in_app_notifications"
+          }
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/api/gym_classes/{id}/attendees",
+        "purpose": "When a trainer requests the attendance roster for a scheduled gym class, the system compiles and displays a complete list of confirmed attendees and remaining capacity on the Class Attendee List Screen. Refuses if caller is not signed in (401), caller is a Member (403), the gym class does not exist (404), or trainer is not assigned to this gym class (403).",
+        "request": {},
+        "response": {
+          "gymClassId": "integer",
+          "remainingCapacity": "integer",
+          "attendees": [
+            {
+              "bookingId": "integer",
+              "memberId": "integer",
+              "memberName": "string",
+              "bookedAt": "datetime"
+            }
+          ]
+        },
+        "success_status": 200,
+        "access": "trainer",
+        "owner": "S-10",
+        "errors": [
+          "401: caller is not signed in",
+          "403: caller is not a trainer",
+          "404: gym class does not exist",
+          "403: trainer is not assigned as the trainer for this gym class"
+        ],
+        "stories": [
+          "S-10"
+        ],
+        "request_fields": [],
+        "response_fields": [
+          {
+            "name": "gymClassId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "remainingCapacity",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "attendees[].bookingId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "attendees[].memberId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "attendees[].memberName",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "attendees[].bookedAt",
+            "type": "datetime",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not signed in",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 403,
+            "condition": "caller is not a trainer",
+            "check": "role"
+          },
+          {
+            "status": 404,
+            "condition": "gym class does not exist",
+            "check": "not_found"
+          },
+          {
+            "status": 403,
+            "condition": "trainer is not assigned as the trainer for this gym class",
+            "check": "not_owner"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "role",
+          "not_found",
+          "not_owner"
+        ],
+        "owner_field": "trainer_id",
+        "transition": null,
+        "sends": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/accounts/register",
+        "purpose": "Registers a new account with email and password. The system maintains an account with email address, password hash, role, active status, and creation date and time. The first account registered receives the trainer role and every subsequent registration receives the member role. If registration specifies an email that is not unique across the system, then the system shall refuse with 409.",
+        "request": {
+          "email": "string",
+          "password": "string"
+        },
+        "response": {
+          "id": "integer",
+          "email": "string",
+          "role": "member|trainer",
+          "status": "Active",
+          "createdAt": "datetime"
+        },
+        "success_status": 201,
+        "access": "public",
+        "owner": "S-1",
+        "errors": [
+          "409: account.email == request.email",
+          "400: request.email is empty or request.password is empty"
+        ],
+        "stories": [
+          "S-1"
+        ],
+        "request_fields": [
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "createdAt",
+            "type": "datetime",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 409,
+            "condition": "account.email == request.email",
+            "check": "state"
+          },
+          {
+            "status": 400,
+            "condition": "request.email is empty or request.password is empty",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "state",
+          "invalid_input"
+        ],
+        "owner_field": "id",
+        "transition": {
+          "table": "accounts",
+          "from": "Active",
+          "to": "Active"
+        },
+        "sends": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/accounts/trainer",
+        "purpose": "While provisioning trainer accounts, gym management pre-provisions or invites trainer accounts. Refuses if caller is not signed in or not a trainer, or if email address is not unique across the system.",
+        "request": {
+          "email": "string",
+          "password": "string"
+        },
+        "response": {
+          "id": "integer",
+          "email": "string",
+          "role": "trainer",
+          "status": "Active",
+          "createdAt": "datetime"
+        },
+        "success_status": 201,
+        "access": "trainer",
+        "owner": "S-1",
+        "errors": [
+          "401: caller is not authenticated",
+          "403: caller.role != trainer",
+          "409: account.email == request.email",
+          "400: request.email is empty or request.password is empty"
+        ],
+        "stories": [
+          "S-1"
+        ],
+        "request_fields": [
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "createdAt",
+            "type": "datetime",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not authenticated",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 403,
+            "condition": "caller.role != trainer",
+            "check": "role"
+          },
+          {
+            "status": 409,
+            "condition": "account.email == request.email",
+            "check": "state"
+          },
+          {
+            "status": 400,
+            "condition": "request.email is empty or request.password is empty",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "role",
+          "state",
+          "invalid_input"
+        ],
+        "owner_field": "id",
+        "transition": {
+          "table": "accounts",
+          "from": "Active",
+          "to": "Active"
+        },
+        "sends": [
+          {
+            "kind": "email",
+            "message": "trainer_invitation_notification",
+            "to": "email",
+            "when": "on success"
+          }
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/accounts/{id}",
+        "purpose": "When an account owner updates account credentials such as email address, the system shall update the account. If an account update specifies an email address that is not unique across the system, then the system shall refuse with 409. If a Member or Trainer tries to update an account and the record is not their own, then the system shall refuse with 403.",
+        "request": {
+          "email": "string|null"
+        },
+        "response": {
+          "id": "integer",
+          "email": "string",
+          "role": "member|trainer",
+          "status": "Active|Deactivated",
+          "createdAt": "datetime"
+        },
+        "success_status": 200,
+        "access": "signed-in",
+        "owner": "S-1",
+        "errors": [
+          "401: caller is not authenticated",
+          "404: account.id != path.id",
+          "403: account.id != caller.id",
+          "409: account.email == request.email",
+          "400: request.email is empty string"
+        ],
+        "stories": [
+          "S-1"
+        ],
+        "request_fields": [
+          {
+            "name": "email",
+            "type": "string|null",
+            "required": false
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "createdAt",
+            "type": "datetime",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not authenticated",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 404,
+            "condition": "account.id != path.id",
+            "check": "not_found"
+          },
+          {
+            "status": 403,
+            "condition": "account.id != caller.id",
+            "check": "not_owner"
+          },
+          {
+            "status": 409,
+            "condition": "account.email == request.email",
+            "check": "state"
+          },
+          {
+            "status": 400,
+            "condition": "request.email is empty string",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "not_found",
+          "not_owner",
+          "state",
+          "invalid_input"
+        ],
+        "owner_field": "id",
+        "transition": {
+          "table": "accounts",
+          "from": "Active",
+          "to": "Active"
+        },
+        "sends": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/accounts/password-reset",
+        "purpose": "When an account owner requests to reset a forgotten password, the system shall send an automated password reset link to the registered email address.",
+        "request": {
+          "email": "string"
+        },
+        "response": {
+          "message": "string"
+        },
+        "success_status": 200,
+        "access": "public",
+        "owner": "S-1",
+        "errors": [
+          "404: account not found for given email",
+          "400: request.email is empty"
+        ],
+        "stories": [
+          "S-1"
+        ],
+        "request_fields": [
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "message",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 404,
+            "condition": "account not found for given email",
+            "check": "not_found"
+          },
+          {
+            "status": 400,
+            "condition": "request.email is empty",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_found",
+          "invalid_input"
+        ],
+        "owner_field": "id",
+        "transition": {
+          "table": "accounts",
+          "from": "Active",
+          "to": "Active"
+        },
+        "sends": [
+          {
+            "kind": "email",
+            "message": "password_reset_link",
+            "to": "email",
+            "when": "on success"
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/accounts/{id}/change-password",
+        "purpose": "When an account owner submits a new password on the Change Password Screen, the system shall update the password. The system shall allow a Member and a Trainer to change password. If a Member or Trainer tries to change password and the record is not their own, refuse with 403. When the password is changed successfully, the system shall send an email notification to the account owner.",
+        "request": {
+          "currentPassword": "string",
+          "newPassword": "string"
+        },
+        "response": {
+          "id": "integer",
+          "message": "string"
+        },
+        "success_status": 200,
+        "access": "signed-in",
+        "owner": "S-1",
+        "errors": [
+          "401: caller is not authenticated",
+          "404: account.id != path.id",
+          "403: account.id != caller.id",
+          "400: currentPassword does not match or newPassword is invalid"
+        ],
+        "stories": [
+          "S-1",
+          "S-5"
+        ],
+        "request_fields": [
+          {
+            "name": "currentPassword",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "newPassword",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "message",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not authenticated",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 404,
+            "condition": "account.id != path.id",
+            "check": "not_found"
+          },
+          {
+            "status": 403,
+            "condition": "account.id != caller.id",
+            "check": "not_owner"
+          },
+          {
+            "status": 400,
+            "condition": "currentPassword does not match or newPassword is invalid",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "not_found",
+          "not_owner",
+          "invalid_input"
+        ],
+        "owner_field": "id",
+        "transition": {
+          "table": "accounts",
+          "from": "Active",
+          "to": "Active"
+        },
+        "sends": [
+          {
+            "kind": "email",
+            "message": "password_changed_notification",
+            "to": "email",
+            "when": "on success"
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/user_profiles",
+        "purpose": "Creates a user profile associated with an account containing full name and optional phone number. Refuses if not signed in or profile already exists.",
+        "request": {
+          "fullName": "string",
+          "phoneNumber": "string|null"
+        },
+        "response": {
+          "id": "integer",
+          "accountId": "integer",
+          "fullName": "string",
+          "phoneNumber": "string|null"
+        },
+        "success_status": 201,
+        "access": "signed-in",
+        "owner": "S-2",
+        "errors": [
+          "401: caller is not authenticated",
+          "409: user_profile.account_id == caller.id",
+          "400: request.fullName is empty"
+        ],
+        "stories": [
+          "S-2"
+        ],
+        "request_fields": [
+          {
+            "name": "fullName",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "phoneNumber",
+            "type": "string|null",
+            "required": false
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "accountId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "fullName",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "phoneNumber",
+            "type": "string|null",
+            "required": false
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not authenticated",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 409,
+            "condition": "user_profile.account_id == caller.id",
+            "check": "state"
+          },
+          {
+            "status": 400,
+            "condition": "request.fullName is empty",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "state",
+          "invalid_input"
+        ],
+        "owner_field": "account_id",
+        "transition": {
+          "table": "accounts",
+          "from": "Active",
+          "to": "Active"
+        },
+        "sends": []
+      },
+      {
+        "method": "GET",
+        "path": "/api/user_profiles/{id}",
+        "purpose": "When an account owner opens the Profile Screen, the system shall display current profile details including full name, email, phone number, and account role. Members and Trainers may only view their own profile details; if a Member or Trainer tries to view profile and the record is not their own, then the system shall refuse with 403.",
+        "request": {},
+        "response": {
+          "id": "integer",
+          "accountId": "integer",
+          "fullName": "string",
+          "email": "string",
+          "phoneNumber": "string|null",
+          "role": "member|trainer"
+        },
+        "success_status": 200,
+        "access": "signed-in",
+        "owner": "S-2",
+        "errors": [
+          "401: caller is not authenticated",
+          "404: user_profile.id != path.id",
+          "403: user_profile.account_id != caller.id"
+        ],
+        "stories": [
+          "S-2"
+        ],
+        "request_fields": [],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "accountId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "fullName",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "phoneNumber",
+            "type": "string|null",
+            "required": false
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not authenticated",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 404,
+            "condition": "user_profile.id != path.id",
+            "check": "not_found"
+          },
+          {
+            "status": 403,
+            "condition": "user_profile.account_id != caller.id",
+            "check": "not_owner"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "not_found",
+          "not_owner"
+        ],
+        "owner_field": "account_id",
+        "transition": null,
+        "sends": []
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/user_profiles/{id}",
+        "purpose": "When an account owner submits updated personal information on the Edit Profile Screen, the system shall update the full name and phone number. Members and Trainers may only edit their own profile details; if a Member or Trainer tries to edit profile and the record is not their own, then the system shall refuse with 403.",
+        "request": {
+          "fullName": "string|null",
+          "phoneNumber": "string|null"
+        },
+        "response": {
+          "id": "integer",
+          "accountId": "integer",
+          "fullName": "string",
+          "email": "string",
+          "phoneNumber": "string|null",
+          "role": "member|trainer"
+        },
+        "success_status": 200,
+        "access": "signed-in",
+        "owner": "S-2",
+        "errors": [
+          "401: caller is not authenticated",
+          "404: user_profile.id != path.id",
+          "403: user_profile.account_id != caller.id",
+          "400: request.fullName is empty string"
+        ],
+        "stories": [
+          "S-2"
+        ],
+        "request_fields": [
+          {
+            "name": "fullName",
+            "type": "string|null",
+            "required": false
+          },
+          {
+            "name": "phoneNumber",
+            "type": "string|null",
+            "required": false
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "accountId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "fullName",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "phoneNumber",
+            "type": "string|null",
+            "required": false
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not authenticated",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 404,
+            "condition": "user_profile.id != path.id",
+            "check": "not_found"
+          },
+          {
+            "status": 403,
+            "condition": "user_profile.account_id != caller.id",
+            "check": "not_owner"
+          },
+          {
+            "status": 400,
+            "condition": "request.fullName is empty string",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "not_found",
+          "not_owner",
+          "invalid_input"
+        ],
+        "owner_field": "account_id",
+        "transition": {
+          "table": "accounts",
+          "from": "Active",
+          "to": "Active"
+        },
+        "sends": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/sessions",
+        "purpose": "When a user submits a valid email address and password on the Sign In Screen, the system shall establish an active session with an account reference, session token, creation date and time, and expiration date and time. Allows a Member and a Trainer to sign in. If an account is deactivated, then the system shall refuse to establish an active session until reactivated with 409.",
+        "request": {
+          "email": "string",
+          "password": "string"
+        },
+        "response": {
+          "id": "integer",
+          "accountId": "integer",
+          "token": "string",
+          "role": "member|trainer",
+          "createdAt": "datetime",
+          "expiresAt": "datetime"
+        },
+        "success_status": 200,
+        "access": "public",
+        "owner": "S-1",
+        "errors": [
+          "401: credentials do not match any account",
+          "409: account.status == Deactivated",
+          "400: request.email is empty or request.password is empty"
+        ],
+        "stories": [
+          "S-1",
+          "S-3"
+        ],
+        "request_fields": [
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "accountId",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "createdAt",
+            "type": "datetime",
+            "required": true
+          },
+          {
+            "name": "expiresAt",
+            "type": "datetime",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "credentials do not match any account",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 409,
+            "condition": "account.status == Deactivated",
+            "check": "state"
+          },
+          {
+            "status": 400,
+            "condition": "request.email is empty or request.password is empty",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "state",
+          "invalid_input"
+        ],
+        "owner_field": "id",
+        "transition": {
+          "table": "accounts",
+          "from": "Active",
+          "to": "Active"
+        },
+        "sends": []
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/sessions/{id}",
+        "purpose": "When an account owner requests to sign out, the system shall invalidate the active session. Allows a Member and a Trainer to sign out. If a Member or Trainer tries to sign out and the record is not their own, then the system shall refuse with 403.",
+        "request": {},
+        "response": {},
+        "success_status": 204,
+        "access": "signed-in",
+        "owner": "S-1",
+        "errors": [
+          "401: caller is not authenticated",
+          "404: session.id != path.id",
+          "403: session.account_id != caller.id"
+        ],
+        "stories": [
+          "S-1",
+          "S-3"
+        ],
+        "request_fields": [],
+        "response_fields": [],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not authenticated",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 404,
+            "condition": "session.id != path.id",
+            "check": "not_found"
+          },
+          {
+            "status": 403,
+            "condition": "session.account_id != caller.id",
+            "check": "not_owner"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "not_found",
+          "not_owner"
+        ],
+        "owner_field": "account_id",
+        "transition": {
+          "table": "accounts",
+          "from": "Active",
+          "to": "Active"
+        },
+        "sends": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/accounts/{id}/deactivate",
+        "purpose": "When the account owner decides to deactivate or close their account, the system shall move the Account from Active to Deactivated. If the Account is not Active, then the system shall refuse with 409. If a Member or Trainer tries to deactivate an account that is not their own, refuse with 403. When an account is deactivated, the system shall send an email notification to the account owner. When an assigned trainer's account is deactivated, the system shall automatically cancel all upcoming classes assigned to the trainer.",
+        "request": {},
+        "response": {
+          "id": "integer",
+          "status": "Deactivated",
+          "message": "string"
+        },
+        "success_status": 200,
+        "access": "signed-in",
+        "owner": "S-4",
+        "errors": [
+          "401: caller is not authenticated",
+          "404: account.id != path.id",
+          "403: account.id != caller.id",
+          "409: account.status != Active"
+        ],
+        "stories": [
+          "S-4",
+          "S-5",
+          "S-7"
+        ],
+        "request_fields": [],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "message",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "caller is not authenticated",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 404,
+            "condition": "account.id != path.id",
+            "check": "not_found"
+          },
+          {
+            "status": 403,
+            "condition": "account.id != caller.id",
+            "check": "not_owner"
+          },
+          {
+            "status": 409,
+            "condition": "account.status != Active",
+            "check": "state"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "not_found",
+          "not_owner",
+          "state"
+        ],
+        "owner_field": "id",
+        "transition": {
+          "table": "accounts",
+          "from": "Active",
+          "to": "Deactivated"
+        },
+        "sends": [
+          {
+            "kind": "email",
+            "message": "account_deactivated_notification",
+            "to": "email",
+            "when": "on success"
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/accounts/reactivate",
+        "purpose": "When the account owner signs back in and chooses to reactivate the account, the system shall authenticate credentials and move the Account from Deactivated to Active. If the Account is not Deactivated, then the system shall refuse with 409.",
+        "request": {
+          "email": "string",
+          "password": "string"
+        },
+        "response": {
+          "id": "integer",
+          "status": "Active",
+          "message": "string"
+        },
+        "success_status": 200,
+        "access": "public",
+        "owner": "S-4",
+        "errors": [
+          "401: credentials do not match",
+          "404: account not found for given email",
+          "409: account.status != Deactivated",
+          "400: request.email is empty or request.password is empty"
+        ],
+        "stories": [
+          "S-4"
+        ],
+        "request_fields": [
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "response_fields": [
+          {
+            "name": "id",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "message",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "error_rules": [
+          {
+            "status": 401,
+            "condition": "credentials do not match",
+            "check": "not_signed_in"
+          },
+          {
+            "status": 404,
+            "condition": "account not found for given email",
+            "check": "not_found"
+          },
+          {
+            "status": 409,
+            "condition": "account.status != Deactivated",
+            "check": "state"
+          },
+          {
+            "status": 400,
+            "condition": "request.email is empty or request.password is empty",
+            "check": "invalid_input"
+          }
+        ],
+        "check_order": [
+          "not_signed_in",
+          "not_found",
+          "state",
+          "invalid_input"
+        ],
+        "owner_field": "id",
+        "transition": {
+          "table": "accounts",
+          "from": "Deactivated",
+          "to": "Active"
+        },
+        "sends": []
+      }
+    ],
+    "jobs": [
+      {
+        "name": "send_upcoming_class_reminders",
+        "trigger": "every 15 minutes",
+        "purpose": "When the scheduled reminder time before a class session is reached, the system shall send an upcoming class reminder push notification to the trainer.",
+        "owner": "S-8",
+        "stories": [
+          "S-8"
+        ],
+        "sends": [
+          {
+            "kind": "push",
+            "message": "send_upcoming_class_push_reminder",
+            "to": "trainer_id",
+            "when": "on success"
+          }
+        ],
+        "run_path": "/api/jobs/send_upcoming_class_reminders/run"
+      },
+      {
+        "name": "clean_expired_sessions",
+        "trigger": "every 15 minutes",
+        "purpose": "When a session token reaches its expiration date and time, the system shall expire and invalidate the session token by removing expired records from sessions.",
+        "owner": "S-3",
+        "stories": [
+          "S-3"
+        ],
+        "sends": [],
+        "run_path": "/api/jobs/clean_expired_sessions/run"
+      }
+    ],
+    "screens": [
+      {
+        "name": "Create Class Screen",
+        "purpose": "Screen where a trainer enters gym class details including name, description, start time, duration, capacity, and cancellation deadline to create a class.",
+        "stories": [
+          "S-6"
+        ],
+        "owner": "S-6"
+      },
+      {
+        "name": "Class Schedule Screen",
+        "purpose": "Screen where users browse upcoming scheduled gym classes filtered by date and time.",
+        "stories": [
+          "S-6"
+        ],
+        "owner": "S-6"
+      },
+      {
+        "name": "Class Details Screen",
+        "purpose": "Screen where users view the gym class name, description, trainer name, start time, duration, attendee capacity, and cancellation deadline, and where trainers can initiate cancellation or completion.",
+        "stories": [
+          "S-6",
+          "S-7"
+        ],
+        "owner": "S-6"
+      },
+      {
+        "name": "Edit Class Screen",
+        "purpose": "Screen where a trainer updates class details for their own scheduled gym classes.",
+        "stories": [
+          "S-6"
+        ],
+        "owner": "S-6"
+      },
+      {
+        "name": "Class Booking Screen",
+        "purpose": "Displays class details and available spots, allowing a member to confirm a booking for an open spot in a scheduled gym class.",
+        "stories": [
+          "S-9"
+        ],
+        "owner": "S-9"
+      },
+      {
+        "name": "My Bookings Screen",
+        "purpose": "Displays upcoming and past class bookings with their current status and provides the option to cancel an upcoming spot before the cancellation deadline.",
+        "stories": [
+          "S-9"
+        ],
+        "owner": "S-9"
+      },
+      {
+        "name": "Class Attendee List Screen",
+        "purpose": "Shows the assigned trainer the list of members confirmed to attend the specific scheduled gym class along with remaining capacity.",
+        "stories": [
+          "S-10"
+        ],
+        "owner": "S-10"
+      },
+      {
+        "name": "SignInScreen",
+        "purpose": "When a user submits a valid email address and password on the Sign In Screen, the system shall establish an active session.",
+        "stories": [
+          "S-3"
+        ],
+        "owner": "S-3"
+      },
+      {
+        "name": "ChangePasswordScreen",
+        "purpose": "When an account owner submits a new password on the Change Password Screen, the system shall update the password.",
+        "stories": [
+          "S-1",
+          "S-5"
+        ],
+        "owner": "S-1"
+      },
+      {
+        "name": "ProfileScreen",
+        "purpose": "When an account owner opens the Profile Screen, the system shall display current profile details including full name, email, phone number, and account role, with options to edit details or sign out.",
+        "stories": [
+          "S-2",
+          "S-3"
+        ],
+        "owner": "S-2"
+      },
+      {
+        "name": "EditProfileScreen",
+        "purpose": "When an account owner submits updated personal information on the Edit Profile Screen, the system shall update the full name and phone number.",
+        "stories": [
+          "S-2"
+        ],
+        "owner": "S-2"
+      }
+    ],
+    "roles": [
+      {
+        "value": "trainer",
+        "description": "Gym trainer and management responsible for pre-provisioning trainers and conducting classes.",
+        "granted": "the first account registered, or provisioned by an existing trainer",
+        "first_account": true,
+        "scope": "accounts",
+        "granted_by": "first_account"
+      },
+      {
+        "value": "member",
+        "description": "Gym member who books and attends classes.",
+        "granted": "every account registered after the first",
+        "first_account": false,
+        "scope": "accounts",
+        "granted_by": "registration"
+      }
+    ],
+    "first_account_role": "trainer",
+    "registration_role": "member"
+  },
+  "database": {
+    "tables": [
+      {
+        "name": "gym_classes",
+        "purpose": "Stores scheduled workout sessions led by trainers with start time, duration, capacity, and cancellation deadline rules.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "primary_key": true,
+            "unique": true
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "nullable": false
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "nullable": true
+          },
+          {
+            "name": "trainer_id",
+            "type": "integer",
+            "nullable": false,
+            "references": "user_profiles.id"
+          },
+          {
+            "name": "start_time",
+            "type": "datetime",
+            "nullable": false
+          },
+          {
+            "name": "duration_minutes",
+            "type": "integer",
+            "nullable": false
+          },
+          {
+            "name": "capacity",
+            "type": "integer",
+            "nullable": false
+          },
+          {
+            "name": "cancellation_deadline_hours",
+            "type": "number",
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": false
+          }
+        ],
+        "owner": "S-6",
+        "stories": [
+          "S-6",
+          "S-7",
+          "S-8"
+        ],
+        "filled_by": [
+          "POST /api/gym_classes"
+        ],
+        "states": {
+          "column": "status",
+          "values": [
+            "Scheduled",
+            "Cancelled",
+            "Completed"
+          ],
+          "transitions": [
+            {
+              "from": "Scheduled",
+              "to": "Cancelled"
+            },
+            {
+              "from": "Scheduled",
+              "to": "Completed"
+            }
+          ]
+        }
+      },
+      {
+        "name": "in_app_notifications",
+        "purpose": "Stores in-app notifications delivered to users, including class cancellation notifications for trainers.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "primary_key": true,
+            "unique": true
+          },
+          {
+            "name": "user_id",
+            "type": "integer",
+            "nullable": false,
+            "references": "accounts.id"
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "nullable": false
+          },
+          {
+            "name": "content",
+            "type": "string",
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": false
+          }
+        ],
+        "owner": "S-8",
+        "stories": [
+          "S-8"
+        ],
+        "filled_by": [
+          "POST /api/gym_classes/{id}/cancel"
+        ],
+        "states": {
+          "column": "status",
+          "values": [
+            "unread",
+            "read"
+          ],
+          "transitions": [
+            {
+              "from": "unread",
+              "to": "read"
+            }
+          ]
+        }
+      },
+      {
+        "name": "bookings",
+        "purpose": "Stores reservations made by gym members to secure spots in scheduled gym classes.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "primary_key": true
+          },
+          {
+            "name": "gym_class_id",
+            "type": "integer",
+            "nullable": false,
+            "references": "gym_classes.id"
+          },
+          {
+            "name": "member_id",
+            "type": "integer",
+            "nullable": false,
+            "references": "accounts.id"
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "nullable": false
+          },
+          {
+            "name": "booked_at",
+            "type": "datetime",
+            "nullable": false
+          },
+          {
+            "name": "cancelled_at",
+            "type": "datetime",
+            "nullable": true
+          }
+        ],
+        "owner": "S-9",
+        "stories": [
+          "S-9",
+          "S-10",
+          "S-11"
+        ],
+        "filled_by": [
+          "POST /api/bookings"
+        ],
+        "states": {
+          "column": "status",
+          "values": [
+            "Confirmed",
+            "Cancelled"
+          ],
+          "transitions": [
+            {
+              "from": "Confirmed",
+              "to": "Cancelled"
+            }
+          ]
+        }
+      },
+      {
+        "name": "accounts",
+        "purpose": "Stores authentication credentials, role, active flag, lifecycle state, and creation timestamp for members and trainers.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "primary_key": true,
+            "unique": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "nullable": false,
+            "primary_key": false,
+            "unique": true
+          },
+          {
+            "name": "password_hash",
+            "type": "string",
+            "nullable": false,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "nullable": false,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "name": "is_active",
+            "type": "boolean",
+            "nullable": false,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "nullable": false,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": false,
+            "primary_key": false,
+            "unique": false
+          }
+        ],
+        "owner": "S-1",
+        "stories": [
+          "S-1",
+          "S-3",
+          "S-4",
+          "S-5"
+        ],
+        "filled_by": [
+          "POST /api/accounts/register",
+          "POST /api/accounts/trainer"
+        ],
+        "states": {
+          "column": "status",
+          "values": [
+            "Active",
+            "Deactivated"
+          ],
+          "transitions": [
+            {
+              "from": "Active",
+              "to": "Deactivated"
+            },
+            {
+              "from": "Deactivated",
+              "to": "Active"
+            }
+          ]
+        }
+      },
+      {
+        "name": "user_profiles",
+        "purpose": "Stores personal and contact information associated with a member or trainer account.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "primary_key": true,
+            "unique": true
+          },
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "primary_key": false,
+            "unique": true,
+            "references": "accounts.id"
+          },
+          {
+            "name": "full_name",
+            "type": "string",
+            "nullable": false,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "name": "phone_number",
+            "type": "string",
+            "nullable": true,
+            "primary_key": false,
+            "unique": false
+          }
+        ],
+        "owner": "S-2",
+        "stories": [
+          "S-2"
+        ],
+        "filled_by": [
+          "POST /api/user_profiles"
+        ]
+      },
+      {
+        "name": "sessions",
+        "purpose": "Stores active authentication tokens and validity periods for logged-in users.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "integer",
+            "nullable": false,
+            "primary_key": true,
+            "unique": true
+          },
+          {
+            "name": "account_id",
+            "type": "integer",
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "references": "accounts.id"
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "nullable": false,
+            "primary_key": false,
+            "unique": true
+          },
+          {
+            "name": "expires_at",
+            "type": "datetime",
+            "nullable": false,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": false,
+            "primary_key": false,
+            "unique": false
+          }
+        ],
+        "owner": "S-1",
+        "stories": [
+          "S-1",
+          "S-3"
+        ],
+        "filled_by": [
+          "POST /api/sessions"
+        ]
+      }
+    ]
+  },
+  "nfr_checks": [
+    {
+      "requirement": "NFR-001",
+      "check": "Simulate multiple simultaneous booking requests exceeding a gym class capacity limit and verify that the final number of confirmed bookings does not exceed the capacity.",
+      "target": "POST /api/bookings"
+    }
+  ],
+  "contract": 2,
+  "standards": {
+    "version": "1.2.0",
+    "profile": "kaizen-default",
+    "waived": []
+  },
+  "flows": {
+    "chains": [
+      {
+        "role": "member",
+        "screen": "SignIn",
+        "part": "Sign In",
+        "calls": "POST /api/sessions",
+        "opens": "ProfileView"
+      },
+      {
+        "role": "member",
+        "screen": "SignIn",
+        "part": "Forgot Password?",
+        "calls": "",
+        "opens": "ForgotPassword"
+      },
+      {
+        "role": "member",
+        "screen": "SignIn",
+        "part": "Reactivate Account",
+        "calls": "",
+        "opens": "ReactivateAccount"
+      },
+      {
+        "role": "member",
+        "screen": "SignIn",
+        "part": "Create New Account",
+        "calls": "",
+        "opens": "Register"
+      },
+      {
+        "role": "member",
+        "screen": "SignIn",
+        "part": "Open BookClass",
+        "calls": "",
+        "opens": "BookClass"
+      },
+      {
+        "role": "member",
+        "screen": "Register",
+        "part": "Register",
+        "calls": "POST /api/accounts/register",
+        "opens": "CreateProfile"
+      },
+      {
+        "role": "member",
+        "screen": "Register",
+        "part": "Back to Sign In",
+        "calls": "",
+        "opens": "SignIn"
+      },
+      {
+        "role": "member",
+        "screen": "ForgotPassword",
+        "part": "Send Reset Link",
+        "calls": "POST /api/accounts/password-reset",
+        "opens": "SignIn"
+      },
+      {
+        "role": "member",
+        "screen": "ReactivateAccount",
+        "part": "Reactivate and Sign In",
+        "calls": "POST /api/accounts/reactivate",
+        "opens": "ProfileView"
+      },
+      {
+        "role": "member",
+        "screen": "ReactivateAccount",
+        "part": "Cancel",
+        "calls": "",
+        "opens": "SignIn"
+      },
+      {
+        "role": "member",
+        "screen": "CreateProfile",
+        "part": "Save Profile",
+        "calls": "POST /api/user_profiles",
+        "opens": "ProfileView"
+      },
+      {
+        "role": "member",
+        "screen": "ProfileView",
+        "part": "My Profile",
+        "calls": "GET /api/user_profiles/{id}",
+        "opens": ""
+      },
+      {
+        "role": "member",
+        "screen": "ProfileView",
+        "part": "Edit Profile",
+        "calls": "",
+        "opens": "EditProfile"
+      },
+      {
+        "role": "member",
+        "screen": "ProfileView",
+        "part": "Account Security",
+        "calls": "",
+        "opens": "AccountSecurity"
+      },
+      {
+        "role": "member",
+        "screen": "ProfileView",
+        "part": "Sign Out",
+        "calls": "DELETE /api/sessions/{id}",
+        "opens": "SignIn"
+      },
+      {
+        "role": "member",
+        "screen": "EditProfile",
+        "part": "Save Changes",
+        "calls": "PATCH /api/user_profiles/{id}",
+        "opens": "ProfileView"
+      },
+      {
+        "role": "member",
+        "screen": "EditProfile",
+        "part": "Cancel",
+        "calls": "",
+        "opens": "ProfileView"
+      },
+      {
+        "role": "member",
+        "screen": "ChangePassword",
+        "part": "Update Password",
+        "calls": "POST /api/accounts/{id}/change-password",
+        "opens": "AccountSecurity"
+      },
+      {
+        "role": "member",
+        "screen": "AccountSecurity",
+        "part": "Credentials Management",
+        "calls": "",
+        "opens": "ChangePassword"
+      },
+      {
+        "role": "member",
+        "screen": "AccountSecurity",
+        "part": "Deactivate Account",
+        "calls": "POST /api/accounts/{id}/deactivate",
+        "opens": "SignIn"
+      },
+      {
+        "role": "trainer",
+        "screen": "InviteTrainer",
+        "part": "Provision Trainer Account",
+        "calls": "POST /api/accounts/trainer",
+        "opens": "ProfileView"
+      },
+      {
+        "role": "trainer",
+        "screen": "InviteTrainer",
+        "part": "Open ClassAttendanceRoster",
+        "calls": "",
+        "opens": "ClassAttendanceRoster"
+      },
+      {
+        "role": "trainer",
+        "screen": "ClassSchedule",
+        "part": "Filter by Date and Time",
+        "calls": "GET /api/gym_classes",
+        "opens": ""
+      },
+      {
+        "role": "trainer",
+        "screen": "ClassSchedule",
+        "part": "Create New Class",
+        "calls": "",
+        "opens": "CreateClass"
+      },
+      {
+        "role": "trainer",
+        "screen": "ClassSchedule",
+        "part": "View Notifications",
+        "calls": "",
+        "opens": "Notifications"
+      },
+      {
+        "role": "trainer",
+        "screen": "ClassSchedule",
+        "part": "Upcoming Scheduled Classes",
+        "calls": "GET /api/gym_classes",
+        "opens": "ClassDetails"
+      },
+      {
+        "role": "trainer",
+        "screen": "CreateClass",
+        "part": "Publish Class",
+        "calls": "POST /api/gym_classes",
+        "opens": "ClassSchedule"
+      },
+      {
+        "role": "trainer",
+        "screen": "CreateClass",
+        "part": "Cancel",
+        "calls": "",
+        "opens": "ClassSchedule"
+      },
+      {
+        "role": "trainer",
+        "screen": "ClassDetails",
+        "part": "Session Info",
+        "calls": "GET /api/gym_classes/{id}",
+        "opens": ""
+      },
+      {
+        "role": "trainer",
+        "screen": "ClassDetails",
+        "part": "Edit Class Details",
+        "calls": "",
+        "opens": "EditClass"
+      },
+      {
+        "role": "trainer",
+        "screen": "ClassDetails",
+        "part": "Mark as Completed",
+        "calls": "POST /api/gym_classes/{id}/complete",
+        "opens": "ClassSchedule"
+      },
+      {
+        "role": "trainer",
+        "screen": "ClassDetails",
+        "part": "Cancel Class",
+        "calls": "POST /api/gym_classes/{id}/cancel",
+        "opens": "ClassSchedule"
+      },
+      {
+        "role": "trainer",
+        "screen": "EditClass",
+        "part": "Save Changes",
+        "calls": "PATCH /api/gym_classes/{id}",
+        "opens": "ClassDetails"
+      },
+      {
+        "role": "trainer",
+        "screen": "EditClass",
+        "part": "Discard Changes",
+        "calls": "",
+        "opens": "ClassDetails"
+      },
+      {
+        "role": "trainer",
+        "screen": "Notifications",
+        "part": "Notification List",
+        "calls": "GET /api/in_app_notifications",
+        "opens": "ClassSchedule"
+      },
+      {
+        "role": "trainer",
+        "screen": "Notifications",
+        "part": "Back to Schedule",
+        "calls": "",
+        "opens": "ClassSchedule"
+      },
+      {
+        "role": "member",
+        "screen": "MemberClassSchedule",
+        "part": "Date and Time Filters",
+        "calls": "GET /api/gym_classes",
+        "opens": ""
+      },
+      {
+        "role": "member",
+        "screen": "MemberClassSchedule",
+        "part": "Scheduled Gym Classes",
+        "calls": "GET /api/gym_classes",
+        "opens": "MemberClassDetails"
+      },
+      {
+        "role": "member",
+        "screen": "MemberClassDetails",
+        "part": "Class Overview",
+        "calls": "GET /api/gym_classes/{id}",
+        "opens": ""
+      },
+      {
+        "role": "member",
+        "screen": "MemberClassDetails",
+        "part": "Back to Schedule",
+        "calls": "",
+        "opens": "MemberClassSchedule"
+      },
+      {
+        "role": "member",
+        "screen": "BookClass",
+        "part": "Confirm Booking",
+        "calls": "POST /api/bookings",
+        "opens": "MyBookings"
+      },
+      {
+        "role": "member",
+        "screen": "BookClass",
+        "part": "Back to Schedule",
+        "calls": "",
+        "opens": "MemberClassSchedule"
+      },
+      {
+        "role": "member",
+        "screen": "MyBookings",
+        "part": "My Bookings",
+        "calls": "GET /api/bookings",
+        "opens": ""
+      },
+      {
+        "role": "member",
+        "screen": "MyBookings",
+        "part": "Booked Classes",
+        "calls": "",
+        "opens": "MemberClassDetails"
+      },
+      {
+        "role": "member",
+        "screen": "MyBookings",
+        "part": "Cancel Booking",
+        "calls": "POST /api/bookings/{id}/cancel",
+        "opens": ""
+      },
+      {
+        "role": "member",
+        "screen": "MyBookings",
+        "part": "View Notifications",
+        "calls": "",
+        "opens": "MemberNotifications"
+      },
+      {
+        "role": "member",
+        "screen": "MemberNotifications",
+        "part": "Notifications",
+        "calls": "GET /api/in_app_notifications",
+        "opens": ""
+      },
+      {
+        "role": "member",
+        "screen": "MemberNotifications",
+        "part": "Return to Bookings",
+        "calls": "",
+        "opens": "MyBookings"
+      },
+      {
+        "role": "trainer",
+        "screen": "ClassAttendanceRoster",
+        "part": "Class Attendance Roster",
+        "calls": "GET /api/gym_classes/{id}/attendees",
+        "opens": ""
+      },
+      {
+        "role": "trainer",
+        "screen": "ClassAttendanceRoster",
+        "part": "Update Class Details",
+        "calls": "PATCH /api/gym_classes/{id}",
+        "opens": "EditClass"
+      },
+      {
+        "role": "trainer",
+        "screen": "ClassAttendanceRoster",
+        "part": "Cancel Class",
+        "calls": "POST /api/gym_classes/{id}/cancel",
+        "opens": "ClassSchedule"
+      }
+    ],
+    "findings": [
+      {
+        "kind": "unreachable",
+        "screen": "BookClass",
+        "fixed": true,
+        "text": "BookClass: no screen opened it; SignIn now links to it"
+      },
+      {
+        "kind": "unreachable",
+        "screen": "ClassAttendanceRoster",
+        "fixed": true,
+        "text": "ClassAttendanceRoster: no screen opened it; InviteTrainer now links to it"
+      }
+    ]
+  },
+  "sketches": [
+    {
+      "name": "SignIn",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "Sign in to the mobile app or navigate to registration, recovery, and reactivation",
+      "stories": [
+        "S-3",
+        "S-4"
+      ],
+      "module": "accounts",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Sign In",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "form",
+          "label": "Sign In Credentials",
+          "items": [
+            "Email Address",
+            "Password"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Sign In",
+          "items": [],
+          "calls": "POST /api/sessions",
+          "opens": "ProfileView"
+        },
+        {
+          "kind": "button",
+          "label": "Forgot Password?",
+          "items": [],
+          "calls": "",
+          "opens": "ForgotPassword"
+        },
+        {
+          "kind": "button",
+          "label": "Reactivate Account",
+          "items": [],
+          "calls": "",
+          "opens": "ReactivateAccount"
+        },
+        {
+          "kind": "button",
+          "label": "Create New Account",
+          "items": [],
+          "calls": "",
+          "opens": "Register"
+        },
+        {
+          "kind": "button",
+          "label": "Open BookClass",
+          "items": [],
+          "calls": "",
+          "opens": "BookClass",
+          "added": true
+        }
+      ]
+    },
+    {
+      "name": "Register",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "Register a new account with email and password",
+      "stories": [
+        "S-1",
+        "S-3"
+      ],
+      "module": "accounts",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Create Account",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "form",
+          "label": "Registration Details",
+          "items": [
+            "Email Address",
+            "Password"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Register",
+          "items": [],
+          "calls": "POST /api/accounts/register",
+          "opens": "CreateProfile"
+        },
+        {
+          "kind": "button",
+          "label": "Back to Sign In",
+          "items": [],
+          "calls": "",
+          "opens": "SignIn"
+        }
+      ]
+    },
+    {
+      "name": "ForgotPassword",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "Request a password reset link sent to the registered email",
+      "stories": [
+        "S-1",
+        "S-5"
+      ],
+      "module": "accounts",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Reset Password",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "notice",
+          "label": "Reset Instructions",
+          "items": [
+            "An automated password reset link will be sent to your registered email address."
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "input",
+          "label": "Registered Email Address",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Send Reset Link",
+          "items": [],
+          "calls": "POST /api/accounts/password-reset",
+          "opens": "SignIn"
+        }
+      ]
+    },
+    {
+      "name": "ReactivateAccount",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "Authenticate credentials to reactivate a deactivated account",
+      "stories": [
+        "S-4"
+      ],
+      "module": "accounts",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Reactivate Account",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "form",
+          "label": "Account Credentials",
+          "items": [
+            "Email Address",
+            "Password"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Reactivate and Sign In",
+          "items": [],
+          "calls": "POST /api/accounts/reactivate",
+          "opens": "ProfileView"
+        },
+        {
+          "kind": "button",
+          "label": "Cancel",
+          "items": [],
+          "calls": "",
+          "opens": "SignIn"
+        }
+      ]
+    },
+    {
+      "name": "CreateProfile",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "Create initial user profile details after account registration",
+      "stories": [
+        "S-2"
+      ],
+      "module": "accounts",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Set Up Profile",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "form",
+          "label": "Profile Details",
+          "items": [
+            "Full Name",
+            "Phone Number"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Save Profile",
+          "items": [],
+          "calls": "POST /api/user_profiles",
+          "opens": "ProfileView"
+        }
+      ]
+    },
+    {
+      "name": "ProfileView",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "View current profile details, manage security, or sign out",
+      "stories": [
+        "S-2",
+        "S-3"
+      ],
+      "module": "accounts",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "My Profile",
+          "items": [],
+          "calls": "GET /api/user_profiles/{id}",
+          "opens": ""
+        },
+        {
+          "kind": "list_row",
+          "label": "Personal Information",
+          "items": [
+            "Full Name",
+            "Email Address",
+            "Phone Number",
+            "Account Role"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Edit Profile",
+          "items": [],
+          "calls": "",
+          "opens": "EditProfile"
+        },
+        {
+          "kind": "button",
+          "label": "Account Security",
+          "items": [],
+          "calls": "",
+          "opens": "AccountSecurity"
+        },
+        {
+          "kind": "button",
+          "label": "Sign Out",
+          "items": [],
+          "calls": "DELETE /api/sessions/{id}",
+          "opens": "SignIn"
+        }
+      ]
+    },
+    {
+      "name": "EditProfile",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "Edit full name and phone number in user profile",
+      "stories": [
+        "S-2"
+      ],
+      "module": "accounts",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Edit Profile",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "form",
+          "label": "Personal Information",
+          "items": [
+            "Full Name",
+            "Phone Number"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Save Changes",
+          "items": [],
+          "calls": "PATCH /api/user_profiles/{id}",
+          "opens": "ProfileView"
+        },
+        {
+          "kind": "button",
+          "label": "Cancel",
+          "items": [],
+          "calls": "",
+          "opens": "ProfileView"
+        }
+      ]
+    },
+    {
+      "name": "ChangePassword",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "Submit a new password and receive confirmation notification",
+      "stories": [
+        "S-1",
+        "S-5"
+      ],
+      "module": "accounts",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Change Password",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "notice",
+          "label": "Notification Notice",
+          "items": [
+            "An email notification will be sent to your registered address upon changing pass"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "form",
+          "label": "New Credentials",
+          "items": [
+            "Current Password",
+            "New Password",
+            "Confirm New Password"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Update Password",
+          "items": [],
+          "calls": "POST /api/accounts/{id}/change-password",
+          "opens": "AccountSecurity"
+        }
+      ]
+    },
+    {
+      "name": "AccountSecurity",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "Manage account credentials and deactivate account status",
+      "stories": [
+        "S-1",
+        "S-4",
+        "S-5"
+      ],
+      "module": "accounts",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Account Security",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "list_row",
+          "label": "Credentials Management",
+          "items": [
+            "Change Password"
+          ],
+          "calls": "",
+          "opens": "ChangePassword"
+        },
+        {
+          "kind": "notice",
+          "label": "Deactivation Warning",
+          "items": [
+            "Deactivating will close your account and send an email notification. You can rea"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Deactivate Account",
+          "items": [],
+          "calls": "POST /api/accounts/{id}/deactivate",
+          "opens": "SignIn"
+        }
+      ]
+    },
+    {
+      "name": "InviteTrainer",
+      "frame": "phone",
+      "role": "trainer",
+      "purpose": "Pre-provision and invite new trainer accounts",
+      "stories": [
+        "S-1"
+      ],
+      "module": "accounts",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Invite Trainer",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "input",
+          "label": "Trainer Email Address",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Provision Trainer Account",
+          "items": [],
+          "calls": "POST /api/accounts/trainer",
+          "opens": "ProfileView"
+        },
+        {
+          "kind": "button",
+          "label": "Open ClassAttendanceRoster",
+          "items": [],
+          "calls": "",
+          "opens": "ClassAttendanceRoster",
+          "added": true
+        }
+      ]
+    },
+    {
+      "name": "ClassSchedule",
+      "frame": "phone",
+      "role": "trainer",
+      "purpose": "View and filter upcoming scheduled gym classes and navigate to create or view class details.",
+      "stories": [
+        "S-6"
+      ],
+      "module": "gym_classes",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Class Schedule",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "chips",
+          "label": "Filter by Date and Time",
+          "items": [
+            "Today",
+            "Tomorrow",
+            "This Week",
+            "Morning",
+            "Evening"
+          ],
+          "calls": "GET /api/gym_classes",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Create New Class",
+          "items": [],
+          "calls": "",
+          "opens": "CreateClass"
+        },
+        {
+          "kind": "button",
+          "label": "View Notifications",
+          "items": [],
+          "calls": "",
+          "opens": "Notifications"
+        },
+        {
+          "kind": "list_row",
+          "label": "Upcoming Scheduled Classes",
+          "items": [
+            "Morning Yoga - 08:00 AM",
+            "HIIT Strength - 10:30 AM",
+            "Evening Spin - 06:00 PM"
+          ],
+          "calls": "GET /api/gym_classes",
+          "opens": "ClassDetails"
+        }
+      ]
+    },
+    {
+      "name": "CreateClass",
+      "frame": "phone",
+      "role": "trainer",
+      "purpose": "Create a new scheduled gym class with capacity, schedule, and cancellation rules.",
+      "stories": [
+        "S-6"
+      ],
+      "module": "gym_classes",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Create Class",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "form",
+          "label": "Class Details Form",
+          "items": [
+            "Class Name",
+            "Description",
+            "Assigned Trainer",
+            "Start Time",
+            "Duration (minutes)",
+            "Capacity",
+            "Cancellation Deadline (hours)"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Publish Class",
+          "items": [],
+          "calls": "POST /api/gym_classes",
+          "opens": "ClassSchedule"
+        },
+        {
+          "kind": "button",
+          "label": "Cancel",
+          "items": [],
+          "calls": "",
+          "opens": "ClassSchedule"
+        }
+      ]
+    },
+    {
+      "name": "ClassDetails",
+      "frame": "phone",
+      "role": "trainer",
+      "purpose": "View full details of a gym class and manage its status through editing, cancellation, or completion.",
+      "stories": [
+        "S-6",
+        "S-7"
+      ],
+      "module": "gym_classes",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Class Details",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "stat_tiles",
+          "label": "Session Info",
+          "items": [
+            "Trainer: Sarah Connor",
+            "Start Time: Tomorrow 10:30 AM",
+            "Duration: 60 mins",
+            "Capacity: 20",
+            "Cancellation Deadline: 2 hrs",
+            "Status: Scheduled"
+          ],
+          "calls": "GET /api/gym_classes/{id}",
+          "opens": ""
+        },
+        {
+          "kind": "notice",
+          "label": "Description",
+          "items": [
+            "High intensity circuit training focused on cardiovascular endurance and core str"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Edit Class Details",
+          "items": [],
+          "calls": "",
+          "opens": "EditClass"
+        },
+        {
+          "kind": "button",
+          "label": "Mark as Completed",
+          "items": [],
+          "calls": "POST /api/gym_classes/{id}/complete",
+          "opens": "ClassSchedule"
+        },
+        {
+          "kind": "button",
+          "label": "Cancel Class",
+          "items": [],
+          "calls": "POST /api/gym_classes/{id}/cancel",
+          "opens": "ClassSchedule"
+        }
+      ]
+    },
+    {
+      "name": "EditClass",
+      "frame": "phone",
+      "role": "trainer",
+      "purpose": "Update gym class information such as timing, capacity, and cancellation deadline.",
+      "stories": [
+        "S-6"
+      ],
+      "module": "gym_classes",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Edit Class",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "form",
+          "label": "Update Class Form",
+          "items": [
+            "Class Name",
+            "Description",
+            "Start Time",
+            "Duration (minutes)",
+            "Capacity",
+            "Cancellation Deadline (hours)"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Save Changes",
+          "items": [],
+          "calls": "PATCH /api/gym_classes/{id}",
+          "opens": "ClassDetails"
+        },
+        {
+          "kind": "button",
+          "label": "Discard Changes",
+          "items": [],
+          "calls": "",
+          "opens": "ClassDetails"
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "frame": "phone",
+      "role": "trainer",
+      "purpose": "Review in-app notifications for class cancellations and upcoming gym sessions.",
+      "stories": [
+        "S-8"
+      ],
+      "module": "gym_classes",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Notifications",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "list_row",
+          "label": "Notification List",
+          "items": [
+            "Class Cancelled: Evening Spin has been cancelled",
+            "Upcoming Session: Morning Yoga starts in 1 hour"
+          ],
+          "calls": "GET /api/in_app_notifications",
+          "opens": "ClassSchedule"
+        },
+        {
+          "kind": "button",
+          "label": "Back to Schedule",
+          "items": [],
+          "calls": "",
+          "opens": "ClassSchedule"
+        }
+      ]
+    },
+    {
+      "name": "MemberClassSchedule",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "Browse upcoming scheduled gym classes filtered by date and time.",
+      "stories": [
+        "S-6"
+      ],
+      "module": "gym_classes",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Class Schedule",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "chips",
+          "label": "Date and Time Filters",
+          "items": [
+            "Today",
+            "Tomorrow",
+            "This Week",
+            "Morning",
+            "Evening"
+          ],
+          "calls": "GET /api/gym_classes",
+          "opens": ""
+        },
+        {
+          "kind": "list_row",
+          "label": "Scheduled Gym Classes",
+          "items": [
+            "Morning Yoga - 08:00 AM",
+            "HIIT Strength - 10:30 AM",
+            "Evening Spin - 06:00 PM"
+          ],
+          "calls": "GET /api/gym_classes",
+          "opens": "MemberClassDetails"
+        }
+      ]
+    },
+    {
+      "name": "MemberClassDetails",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "View details of a scheduled gym class including trainer, schedule, duration, and capacity.",
+      "stories": [
+        "S-6"
+      ],
+      "module": "gym_classes",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Class Details",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "stat_tiles",
+          "label": "Class Overview",
+          "items": [
+            "Trainer: Sarah Connor",
+            "Start Time: Tomorrow 10:30 AM",
+            "Duration: 60 mins",
+            "Attendee Capacity: 20",
+            "Cancellation Deadline: 2 hrs"
+          ],
+          "calls": "GET /api/gym_classes/{id}",
+          "opens": ""
+        },
+        {
+          "kind": "notice",
+          "label": "Class Description",
+          "items": [
+            "High intensity circuit training focused on cardiovascular endurance and core str"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Back to Schedule",
+          "items": [],
+          "calls": "",
+          "opens": "MemberClassSchedule"
+        }
+      ]
+    },
+    {
+      "name": "BookClass",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "Confirm booking a spot in a scheduled gym class.",
+      "stories": [
+        "S-9"
+      ],
+      "module": "bookings",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Book Gym Class",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "stat_tiles",
+          "label": "Class Summary",
+          "items": [
+            "Class Name",
+            "Instructor",
+            "Date & Time",
+            "Available Capacity",
+            "Cancellation Deadline Hours"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "notice",
+          "label": "Booking confirms your spot and sends an in-app confirmation.",
+          "items": [],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Confirm Booking",
+          "items": [],
+          "calls": "POST /api/bookings",
+          "opens": "MyBookings"
+        },
+        {
+          "kind": "button",
+          "label": "Back to Schedule",
+          "items": [],
+          "calls": "",
+          "opens": "MemberClassSchedule"
+        }
+      ]
+    },
+    {
+      "name": "MyBookings",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "View upcoming and past class bookings with status and cancellation deadlines, and cancel active bookings.",
+      "stories": [
+        "S-9"
+      ],
+      "module": "bookings",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "My Bookings",
+          "items": [],
+          "calls": "GET /api/bookings",
+          "opens": ""
+        },
+        {
+          "kind": "tabs",
+          "label": "Booking View",
+          "items": [
+            "Upcoming Classes",
+            "Past Bookings"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "list_row",
+          "label": "Booked Classes",
+          "items": [
+            "Gym Class Name",
+            "Scheduled Time",
+            "Booking Status",
+            "Cancellation Deadline"
+          ],
+          "calls": "",
+          "opens": "MemberClassDetails"
+        },
+        {
+          "kind": "button",
+          "label": "Cancel Booking",
+          "items": [],
+          "calls": "POST /api/bookings/{id}/cancel",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "View Notifications",
+          "items": [],
+          "calls": "",
+          "opens": "MemberNotifications"
+        }
+      ]
+    },
+    {
+      "name": "MemberNotifications",
+      "frame": "phone",
+      "role": "member",
+      "purpose": "Receive and view in-app notifications regarding booking actions and class cancellations.",
+      "stories": [
+        "S-11"
+      ],
+      "module": "bookings",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Notifications",
+          "items": [],
+          "calls": "GET /api/in_app_notifications",
+          "opens": ""
+        },
+        {
+          "kind": "list_row",
+          "label": "Notification Feed",
+          "items": [
+            "Booking Confirmed Notice",
+            "Booking Cancelled Notice",
+            "Class Cancelled Notice",
+            "Received Time"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Return to Bookings",
+          "items": [],
+          "calls": "",
+          "opens": "MyBookings"
+        }
+      ]
+    },
+    {
+      "name": "ClassAttendanceRoster",
+      "frame": "phone",
+      "role": "trainer",
+      "purpose": "View confirmed attendees and remaining capacity for a scheduled gym class, update details, or cancel the class.",
+      "stories": [
+        "S-10"
+      ],
+      "module": "bookings",
+      "parts": [
+        {
+          "kind": "header",
+          "label": "Class Attendance Roster",
+          "items": [],
+          "calls": "GET /api/gym_classes/{id}/attendees",
+          "opens": ""
+        },
+        {
+          "kind": "stat_tiles",
+          "label": "Attendance Statistics",
+          "items": [
+            "Confirmed Attendees",
+            "Remaining Capacity",
+            "Class Status"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "list_row",
+          "label": "Confirmed Member Roster",
+          "items": [
+            "Member Name",
+            "Booking Status",
+            "Booked At"
+          ],
+          "calls": "",
+          "opens": ""
+        },
+        {
+          "kind": "button",
+          "label": "Update Class Details",
+          "items": [],
+          "calls": "PATCH /api/gym_classes/{id}",
+          "opens": "EditClass"
+        },
+        {
+          "kind": "button",
+          "label": "Cancel Class",
+          "items": [],
+          "calls": "POST /api/gym_classes/{id}/cancel",
+          "opens": "ClassSchedule"
+        }
+      ]
+    }
+  ],
+  "flow_review": {
+    "stories": {
+      "S-1": {
+        "digest": "31ba062c1aabd8f3",
+        "passes": true,
+        "problems": [],
+        "criteria": [
+          {
+            "criterion": "The system shall maintain an account with an email address, password hash, role, active status, and creation date and time.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/register",
+                "does": "Creates and maintains an account with email address, password hash, role, active status, and creation date and time",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall enforce that every account is assigned a role of either Member or Trainer.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/register",
+                "does": "Assigns trainer to the first account registered and member to subsequent registrations",
+                "tables": [
+                  "accounts"
+                ]
+              },
+              {
+                "call": "POST /api/accounts/trainer",
+                "does": "Assigns trainer role to provisioned trainer accounts",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If an account registration or update specifies an email address that is not unique across the system, then the system shall refuse.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/register",
+                "does": "Refuses registration with 409 if email is not unique across the system",
+                "tables": [
+                  "accounts"
+                ]
+              },
+              {
+                "call": "PATCH /api/accounts/{id}",
+                "does": "Refuses update with 409 if email is not unique across the system",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "While provisioning trainer accounts, the system shall require gym management to pre-provision or invite trainer accounts.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/trainer",
+                "does": "Requires gym management (trainer role) to pre-provision or invite trainer accounts",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When an account owner submits a new password on the Change Password Screen, the system shall update the password.",
+            "steps": [
+              {
+                "call": "screen ChangePasswordScreen",
+                "does": "Presents screen for account owner to submit a new password",
+                "tables": []
+              },
+              {
+                "call": "POST /api/accounts/{id}/change-password",
+                "does": "Updates the password for the account owner",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When an account owner requests to reset a forgotten password, the system shall send an automated password reset link to the registered email address.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/password-reset",
+                "does": "Sends an automated password reset link to the registered email address",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Member and a Trainer to change password.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/{id}/change-password",
+                "does": "Allows signed-in caller with role Member or Trainer to change password for their account",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Member tries to change password and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/{id}/change-password",
+                "does": "Refuses with 403 when caller is a Member and path.id does not match caller.id",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Trainer tries to change password and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/{id}/change-password",
+                "does": "Refuses with 403 when caller is a Trainer and path.id does not match caller.id",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          }
+        ]
+      },
+      "S-2": {
+        "digest": "c35dddd85af22db6",
+        "passes": true,
+        "problems": [],
+        "criteria": [
+          {
+            "criterion": "The system shall maintain a user profile associated with an account containing full name and phone number.",
+            "steps": [
+              {
+                "call": "POST /api/user_profiles",
+                "does": "Creates a user profile associated with an account containing full name and optional phone number.",
+                "tables": [
+                  "user_profiles",
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When an account owner opens the Profile Screen, the system shall display current profile details including full name, email, phone number, and account role, with options to edit details or sign out.",
+            "steps": [
+              {
+                "call": "screen ProfileScreen",
+                "does": "Renders the profile view showing current profile details with edit and sign out options.",
+                "tables": []
+              },
+              {
+                "call": "GET /api/user_profiles/{id}",
+                "does": "Retrieves the current profile details including full name, email, phone number, and account role for the account owner.",
+                "tables": [
+                  "user_profiles",
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When an account owner submits updated personal information on the Edit Profile Screen, the system shall update the full name and phone number.",
+            "steps": [
+              {
+                "call": "screen EditProfileScreen",
+                "does": "Provides inputs for updated personal information and submits the updates.",
+                "tables": []
+              },
+              {
+                "call": "PATCH /api/user_profiles/{id}",
+                "does": "Updates full_name and phone_number in the user profile.",
+                "tables": [
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall ensure that Members and Trainers may only view and edit their own profile details.",
+            "steps": [
+              {
+                "call": "GET /api/user_profiles/{id}",
+                "does": "Enforces that the caller must be the profile owner (user_profile.account_id == caller.id) to view details, returning 403 otherwise.",
+                "tables": [
+                  "user_profiles"
+                ]
+              },
+              {
+                "call": "PATCH /api/user_profiles/{id}",
+                "does": "Enforces that the caller must be the profile owner (user_profile.account_id == caller.id) to edit details, returning 403 otherwise.",
+                "tables": [
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Member and a Trainer to view profile.",
+            "steps": [
+              {
+                "call": "GET /api/user_profiles/{id}",
+                "does": "Allows signed-in Member or Trainer to view their own profile details.",
+                "tables": [
+                  "user_profiles",
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Member tries to view profile and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "GET /api/user_profiles/{id}",
+                "does": "Checks user_profile.account_id == caller.id and returns 403 when user_profile.account_id != caller.id for a Member.",
+                "tables": [
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Trainer tries to view profile and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "GET /api/user_profiles/{id}",
+                "does": "Checks user_profile.account_id == caller.id and returns 403 when user_profile.account_id != caller.id for a Trainer.",
+                "tables": [
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Member and a Trainer to edit profile.",
+            "steps": [
+              {
+                "call": "PATCH /api/user_profiles/{id}",
+                "does": "Allows signed-in Member or Trainer to edit their own profile details.",
+                "tables": [
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Member tries to edit profile and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "PATCH /api/user_profiles/{id}",
+                "does": "Checks user_profile.account_id == caller.id and returns 403 when user_profile.account_id != caller.id for a Member.",
+                "tables": [
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Trainer tries to edit profile and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "PATCH /api/user_profiles/{id}",
+                "does": "Checks user_profile.account_id == caller.id and returns 403 when user_profile.account_id != caller.id for a Trainer.",
+                "tables": [
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          }
+        ]
+      },
+      "S-3": {
+        "digest": "4062f8a12dfa697d",
+        "passes": true,
+        "problems": [],
+        "criteria": [
+          {
+            "criterion": "When a user submits a valid email address and password on the Sign In Screen, the system shall establish an active session with an account reference, session token, creation date and time, and expiration date and time.",
+            "steps": [
+              {
+                "call": "screen SignInScreen",
+                "does": "Accepts user input of email address and password.",
+                "tables": []
+              },
+              {
+                "call": "POST /api/sessions",
+                "does": "Authenticates the credentials against accounts and creates an active session in sessions returning account reference, session token, creation date and time, and expiration date and time.",
+                "tables": [
+                  "accounts",
+                  "sessions"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall require users to authenticate using a valid email address and password to sign into the system.",
+            "steps": [
+              {
+                "call": "POST /api/sessions",
+                "does": "Verifies that email and password match an existing account and refuses unauthenticated attempts with 401 or 400 when empty.",
+                "tables": [
+                  "accounts",
+                  "sessions"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If an account is deactivated, then the system shall refuse to establish an active session until reactivated.",
+            "steps": [
+              {
+                "call": "POST /api/sessions",
+                "does": "Checks account.status == Deactivated and refuses session creation with 409.",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When an account owner requests to sign out, the system shall invalidate the active session.",
+            "steps": [
+              {
+                "call": "DELETE /api/sessions/{id}",
+                "does": "Invalidates and removes or deletes the active session record for the account owner.",
+                "tables": [
+                  "sessions"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When a session token reaches its expiration date and time, the system shall expire and invalidate the session token.",
+            "steps": [
+              {
+                "call": "job clean_expired_sessions",
+                "does": "Identifies sessions where expires_at has passed and removes expired records from sessions.",
+                "tables": [
+                  "sessions"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Member and a Trainer to sign in.",
+            "steps": [
+              {
+                "call": "POST /api/sessions",
+                "does": "Allows both Member and Trainer accounts to authenticate and establish a session.",
+                "tables": [
+                  "accounts",
+                  "sessions"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Member and a Trainer to sign out.",
+            "steps": [
+              {
+                "call": "DELETE /api/sessions/{id}",
+                "does": "Allows authenticated Members and Trainers to delete their own session.",
+                "tables": [
+                  "sessions"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Member tries to sign out and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "DELETE /api/sessions/{id}",
+                "does": "Checks session.account_id != caller.id for a Member caller and refuses with 403.",
+                "tables": [
+                  "sessions"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Trainer tries to sign out and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "DELETE /api/sessions/{id}",
+                "does": "Checks session.account_id != caller.id for a Trainer caller and refuses with 403.",
+                "tables": [
+                  "sessions"
+                ]
+              }
+            ],
+            "satisfied": true
+          }
+        ]
+      },
+      "S-4": {
+        "digest": "c240e943affa5ddd",
+        "passes": true,
+        "problems": [],
+        "criteria": [
+          {
+            "criterion": "When the account owner decides to deactivate or close their account, the system shall move the Account from Active to Deactivated.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/{id}/deactivate",
+                "does": "Verifies caller is the account owner (account.id == caller.id) and account.status == 'Active', updates accounts.status to 'Deactivated', and sends deactivation email notification",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If the Account is not Active, then the system shall refuse with 409.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/{id}/deactivate",
+                "does": "Checks account.status == 'Active' and returns 409 Conflict if account.status != 'Active'",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When the account owner signs back in and chooses to reactivate the account, the system shall move the Account from Deactivated to Active.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/reactivate",
+                "does": "Validates email and password, checks account.status == 'Deactivated', and updates accounts.status to 'Active'",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If the Account is not Deactivated, then the system shall refuse with 409.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/reactivate",
+                "does": "Checks account.status == 'Deactivated' and returns 409 Conflict if account.status != 'Deactivated'",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          }
+        ]
+      },
+      "S-5": {
+        "digest": "7968f94cccaf9249",
+        "passes": true,
+        "problems": [],
+        "criteria": [
+          {
+            "criterion": "When the password is changed successfully, the system shall send an email notification to the account owner.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/{id}/change-password",
+                "does": "Validates currentPassword and updates accounts.password_hash; sends password_changed_notification email to accounts.email on success.",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When an account is deactivated, the system shall send an email notification to the account owner.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/{id}/deactivate",
+                "does": "Updates accounts.status to Deactivated for an Active account; sends account_deactivated_notification email to accounts.email on success.",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          }
+        ]
+      },
+      "S-6": {
+        "digest": "5ef80773868c252b",
+        "passes": true,
+        "problems": [],
+        "criteria": [
+          {
+            "criterion": "When a trainer creates a gym class via the Create Class Screen, the system shall record its name, description, assigned trainer, start time, duration in minutes, capacity, and cancellation deadline in hours, setting its status to Scheduled.",
+            "steps": [
+              {
+                "call": "screen Create Class Screen",
+                "does": "Provides UI for trainer to enter class details",
+                "tables": []
+              },
+              {
+                "call": "POST /api/gym_classes",
+                "does": "Creates gym class record with trainer profile id, status set to Scheduled, and provided details",
+                "tables": [
+                  "gym_classes",
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When a user views the Class Schedule Screen, the system shall display upcoming scheduled gym classes filtered by date and time.",
+            "steps": [
+              {
+                "call": "screen Class Schedule Screen",
+                "does": "Presents class schedule browsing interface with date/time filters",
+                "tables": []
+              },
+              {
+                "call": "GET /api/gym_classes",
+                "does": "Retrieves upcoming scheduled gym classes filtered by startDate and endDate",
+                "tables": [
+                  "gym_classes",
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When a user selects a gym class on the Class Details Screen, the system shall show the gym class name, description, trainer name, start time, duration, attendee capacity, and cancellation deadline.",
+            "steps": [
+              {
+                "call": "screen Class Details Screen",
+                "does": "Presents class details UI",
+                "tables": []
+              },
+              {
+                "call": "GET /api/gym_classes/{id}",
+                "does": "Returns the gym class details including trainer name joined from user_profiles",
+                "tables": [
+                  "gym_classes",
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When a trainer updates gym class details via the Edit Class Screen, the system shall save the changes.",
+            "steps": [
+              {
+                "call": "screen Edit Class Screen",
+                "does": "Presents edit form for gym class details",
+                "tables": []
+              },
+              {
+                "call": "PATCH /api/gym_classes/{id}",
+                "does": "Updates gym class fields and saves changes",
+                "tables": [
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a gym class does not specify a maximum capacity limit of at least 1 attendee, then the system shall refuse the request.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes",
+                "does": "Refuses class creation with 400 when capacity < 1",
+                "tables": [
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a gym class does not specify a cancellation deadline in hours prior to the class start time, then the system shall refuse the request.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes",
+                "does": "Refuses class creation with 400 when cancellationDeadlineHours is null or < 0",
+                "tables": [
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a gym class start time is not scheduled in the future at the time of creation, then the system shall refuse the creation.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes",
+                "does": "Refuses class creation with 400 when startTime <= current_time",
+                "tables": [
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a gym class status is set to Cancelled or Completed, then the system shall refuse any edit or reopen request.",
+            "steps": [
+              {
+                "call": "PATCH /api/gym_classes/{id}",
+                "does": "Refuses edit request with 409 when status is Cancelled or Completed",
+                "tables": [
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Trainer to create a class.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes",
+                "does": "Allows caller with role trainer to create a class",
+                "tables": [
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Member tries to create a class, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes",
+                "does": "Refuses request with 403 when caller role is member",
+                "tables": []
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Trainer and a Member to view class schedule.",
+            "steps": [
+              {
+                "call": "GET /api/gym_classes",
+                "does": "Allows any signed-in user (Trainer or Member) to retrieve class schedule",
+                "tables": [
+                  "gym_classes",
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Trainer and a Member to view class details.",
+            "steps": [
+              {
+                "call": "GET /api/gym_classes/{id}",
+                "does": "Allows any signed-in user (Trainer or Member) to retrieve class details",
+                "tables": [
+                  "gym_classes",
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Trainer to update class details.",
+            "steps": [
+              {
+                "call": "PATCH /api/gym_classes/{id}",
+                "does": "Allows caller with role trainer who owns the class to update class details",
+                "tables": [
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Member tries to update class details, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "PATCH /api/gym_classes/{id}",
+                "does": "Refuses request with 403 when caller role is not trainer",
+                "tables": []
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Trainer tries to update class details and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "PATCH /api/gym_classes/{id}",
+                "does": "Refuses request with 403 when gym_class.trainer_id does not match caller profile id",
+                "tables": [
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          }
+        ]
+      },
+      "S-7": {
+        "digest": "a38042cc18a15e2b",
+        "passes": true,
+        "problems": [],
+        "criteria": [
+          {
+            "criterion": "When a trainer calls off a scheduled class before its scheduled start time, the system shall move the gym class from Scheduled to Cancelled.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes/{id}/cancel",
+                "does": "Validates caller is assigned trainer, checks status is Scheduled, checks current time before start_time, and updates gym_classes.status to Cancelled",
+                "tables": [
+                  "gym_classes",
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If the gym class is not Scheduled, then the system shall refuse with 409.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes/{id}/cancel",
+                "does": "Refuses with 409 if gym_classes.status != Scheduled",
+                "tables": [
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When a class session has taken place and ended, the system shall move the gym class from Scheduled to Completed.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes/{id}/complete",
+                "does": "Checks status is Scheduled and updates gym_classes.status to Completed",
+                "tables": [
+                  "gym_classes",
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If the gym class is not Scheduled, then the system shall refuse with 409.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes/{id}/complete",
+                "does": "Refuses with 409 if gym_classes.status != Scheduled",
+                "tables": [
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When an assigned trainer's account is deactivated, the system shall automatically cancel all upcoming classes assigned to the trainer.",
+            "steps": [
+              {
+                "call": "POST /api/accounts/{id}/deactivate",
+                "does": "Deactivates the trainer's account and updates status to Cancelled for all upcoming gym_classes where trainer_id matches caller profile id",
+                "tables": [
+                  "accounts",
+                  "user_profiles",
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Trainer to cancel a class.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes/{id}/cancel",
+                "does": "Allows caller with role trainer to cancel their scheduled gym class",
+                "tables": [
+                  "gym_classes",
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Member tries to cancel a class, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes/{id}/cancel",
+                "does": "Refuses with 403 when caller role is not trainer (e.g., member)",
+                "tables": []
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Trainer tries to cancel a class and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes/{id}/cancel",
+                "does": "Refuses with 403 when gym_classes.trainer_id != caller profile id",
+                "tables": [
+                  "gym_classes",
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          }
+        ]
+      },
+      "S-8": {
+        "digest": "549b9b1894791717",
+        "passes": true,
+        "problems": [],
+        "criteria": [
+          {
+            "criterion": "When a gym class is cancelled, the system shall send an in-app notification to the trainer.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes/{id}/cancel",
+                "does": "Cancels the scheduled gym class when caller is the owning trainer, moves status from Scheduled to Cancelled, and records an in-app notification to the trainer",
+                "tables": [
+                  "gym_classes",
+                  "in_app_notifications"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When the scheduled reminder time before a class session is reached, the system shall send an upcoming class reminder push notification to the trainer.",
+            "steps": [
+              {
+                "call": "job send_upcoming_class_reminders",
+                "does": "Checks gym classes where the reminder time before the session start time is reached and sends an upcoming class reminder push notification to the trainer",
+                "tables": [
+                  "gym_classes",
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          }
+        ]
+      },
+      "S-9": {
+        "digest": "11fe437412b0ce0a",
+        "passes": true,
+        "problems": [],
+        "criteria": [
+          {
+            "criterion": "When a member books a spot in a scheduled gym class, the system shall create a Booking with status Confirmed, recording gym_class, member, and booked_at.",
+            "steps": [
+              {
+                "call": "POST /api/bookings",
+                "does": "Creates a booking with status Confirmed, recording gym_class_id, member_id, and booked_at",
+                "tables": [
+                  "bookings",
+                  "gym_classes",
+                  "accounts",
+                  "in_app_notifications"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall present the Class Booking Screen displaying class details and available spots, allowing a member to confirm a booking for an open spot in a scheduled class.",
+            "steps": [
+              {
+                "call": "screen Class Booking Screen",
+                "does": "Presents class details and available spots, allowing a member to confirm a booking for an open spot in a scheduled class"
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When a member views own bookings, the system shall present the My Bookings Screen displaying upcoming and past class bookings with their current status and providing the option to cancel an upcoming spot before the cancellation deadline.",
+            "steps": [
+              {
+                "call": "screen My Bookings Screen",
+                "does": "Presents upcoming and past class bookings with current status and provides the option to cancel an upcoming spot before the cancellation deadline"
+              },
+              {
+                "call": "GET /api/bookings",
+                "does": "Retrieves upcoming and past bookings for the member with current status, start time, and cancellation deadline hours",
+                "tables": [
+                  "bookings",
+                  "gym_classes",
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a member account is not active, then the system shall refuse to create or cancel a class booking.",
+            "steps": [
+              {
+                "call": "POST /api/bookings",
+                "does": "Refuses booking creation with 409 if accounts.is_active is false",
+                "tables": [
+                  "accounts"
+                ]
+              },
+              {
+                "call": "POST /api/bookings/{id}/cancel",
+                "does": "Refuses booking cancellation with 409 if accounts.is_active is false",
+                "tables": [
+                  "accounts",
+                  "bookings"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If the number of active confirmed bookings has reached the class capacity, then the system shall refuse the booking.",
+            "steps": [
+              {
+                "call": "POST /api/bookings",
+                "does": "Refuses with 409 if active confirmed bookings count >= gym_classes.capacity",
+                "tables": [
+                  "bookings",
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If the member already has an active confirmed booking for the same gym class, then the system shall refuse creating an additional booking.",
+            "steps": [
+              {
+                "call": "POST /api/bookings",
+                "does": "Refuses with 409 if caller already has a booking with status Confirmed for the gym_class",
+                "tables": [
+                  "bookings"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a gym class has already started, is completed, or is cancelled, then the system shall refuse booking a spot in that gym class.",
+            "steps": [
+              {
+                "call": "POST /api/bookings",
+                "does": "Refuses with 409 if gym_classes.start_time <= now or gym_classes.status is Completed or Cancelled",
+                "tables": [
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If the Booking is not Confirmed, then the system shall refuse with 409.",
+            "steps": [
+              {
+                "call": "POST /api/bookings/{id}/cancel",
+                "does": "Refuses cancellation with 409 when bookings.status != Confirmed",
+                "tables": [
+                  "bookings"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If the remaining time before the gym class start time is less than the class cancellation deadline hours, then the system shall block the cancellation completely in the app and refuse the cancellation.",
+            "steps": [
+              {
+                "call": "screen My Bookings Screen",
+                "does": "Blocks cancellation in the app when remaining time before class start time is less than cancellation deadline hours"
+              },
+              {
+                "call": "POST /api/bookings/{id}/cancel",
+                "does": "Refuses cancellation with 409 if (gym_classes.start_time - now) < gym_classes.cancellation_deadline_hours",
+                "tables": [
+                  "bookings",
+                  "gym_classes"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When a member chooses to cancel their booking before the cancellation deadline, the system shall transition the Booking status from Confirmed to Cancelled and record cancelled_at.",
+            "steps": [
+              {
+                "call": "POST /api/bookings/{id}/cancel",
+                "does": "Transitions bookings.status from Confirmed to Cancelled and updates cancelled_at timestamp",
+                "tables": [
+                  "bookings",
+                  "gym_classes",
+                  "accounts",
+                  "in_app_notifications"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When a trainer cancels an entire gym class, the system shall automatically transition all confirmed bookings for that class to Cancelled.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes/{id}/cancel",
+                "does": "Transitions gym_classes.status to Cancelled and automatically updates all bookings with status Confirmed for that class to Cancelled",
+                "tables": [
+                  "gym_classes",
+                  "bookings",
+                  "in_app_notifications"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Member to book a class spot.",
+            "steps": [
+              {
+                "call": "POST /api/bookings",
+                "does": "Allows a member to create a booking for a class spot",
+                "tables": [
+                  "bookings",
+                  "gym_classes",
+                  "accounts",
+                  "in_app_notifications"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Trainer tries to book a class spot, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "POST /api/bookings",
+                "does": "Enforces access role member and rejects trainer with 403",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Member to cancel a booking.",
+            "steps": [
+              {
+                "call": "POST /api/bookings/{id}/cancel",
+                "does": "Allows a member to cancel their confirmed booking before the cancellation deadline",
+                "tables": [
+                  "bookings",
+                  "gym_classes",
+                  "accounts",
+                  "in_app_notifications"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Trainer tries to cancel a booking, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "POST /api/bookings/{id}/cancel",
+                "does": "Enforces access role member and rejects trainer with 403",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Member tries to cancel a booking and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "POST /api/bookings/{id}/cancel",
+                "does": "Verifies bookings.member_id matches caller profile/account ID and rejects with 403 if it is not their own",
+                "tables": [
+                  "bookings",
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Member to view own bookings.",
+            "steps": [
+              {
+                "call": "GET /api/bookings",
+                "does": "Allows a member to view their own bookings",
+                "tables": [
+                  "bookings",
+                  "gym_classes",
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Trainer tries to view own bookings, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "GET /api/bookings",
+                "does": "Enforces access role member and rejects trainer with 403",
+                "tables": [
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Member tries to view own bookings and the record is not their own, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "GET /api/bookings",
+                "does": "Checks requested memberId and rejects with 403 when it does not match caller account ID",
+                "tables": [
+                  "bookings",
+                  "accounts"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a trainer edits a class to set capacity below the number of existing confirmed bookings, then the system shall disallow reducing capacity below the number of existing confirmed bookings.",
+            "steps": [
+              {
+                "call": "PATCH /api/gym_classes/{id}",
+                "does": "Refuses with 409 when capacity is not null and capacity < number of existing confirmed bookings",
+                "tables": [
+                  "gym_classes",
+                  "bookings"
+                ]
+              }
+            ],
+            "satisfied": true
+          }
+        ]
+      },
+      "S-10": {
+        "digest": "d0b49181a62a2754",
+        "passes": true,
+        "problems": [],
+        "criteria": [
+          {
+            "criterion": "When a trainer requests the attendance roster for a scheduled gym class, the system shall compile and display a complete list of confirmed attendees and remaining capacity.",
+            "steps": [
+              {
+                "call": "GET /api/gym_classes/{id}/attendees",
+                "does": "Compiles and returns the confirmed attendees and remaining capacity for the scheduled gym class matching id, checking caller is the assigned trainer",
+                "tables": [
+                  "gym_classes",
+                  "bookings",
+                  "user_profiles",
+                  "accounts"
+                ]
+              },
+              {
+                "call": "screen Class Attendee List Screen",
+                "does": "Displays the complete list of confirmed attendees and remaining capacity to the assigned trainer",
+                "tables": []
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall present the Class Attendee List Screen showing the assigned trainer the list of members confirmed to attend the specific scheduled gym class.",
+            "steps": [
+              {
+                "call": "GET /api/gym_classes/{id}/attendees",
+                "does": "Fetches confirmed attendees for the specified gym class where the trainer is assigned",
+                "tables": [
+                  "gym_classes",
+                  "bookings",
+                  "user_profiles",
+                  "accounts"
+                ]
+              },
+              {
+                "call": "screen Class Attendee List Screen",
+                "does": "Presents the list of members confirmed to attend the specific scheduled gym class to the assigned trainer",
+                "tables": []
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a trainer attempts to view attendee lists for a gym class where they are not assigned as the trainer, then the system shall refuse the request.",
+            "steps": [
+              {
+                "call": "GET /api/gym_classes/{id}/attendees",
+                "does": "Refuses with 403 when the trainer making the request is not assigned as the trainer for the gym class (gym_classes.trainer_id does not match the trainer's user_profiles.id)",
+                "tables": [
+                  "gym_classes",
+                  "user_profiles"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "The system shall allow a Trainer to view class attendee list.",
+            "steps": [
+              {
+                "call": "GET /api/gym_classes/{id}/attendees",
+                "does": "Allows caller with role 'trainer' to retrieve the class attendee list",
+                "tables": [
+                  "gym_classes",
+                  "bookings",
+                  "user_profiles",
+                  "accounts"
+                ]
+              },
+              {
+                "call": "screen Class Attendee List Screen",
+                "does": "Shows the class attendee list to the trainer",
+                "tables": []
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "If a Member tries to view class attendee list, then the system shall refuse with 403.",
+            "steps": [
+              {
+                "call": "GET /api/gym_classes/{id}/attendees",
+                "does": "Refuses with 403 when a caller with role 'member' attempts to view the class attendee list",
+                "tables": []
+              }
+            ],
+            "satisfied": true
+          }
+        ]
+      },
+      "S-11": {
+        "digest": "c81cae6ff989dccf",
+        "passes": true,
+        "problems": [],
+        "criteria": [
+          {
+            "criterion": "When a class booking is confirmed, the system shall send an in-app notification \"Class booking confirmed\" to the member.",
+            "steps": [
+              {
+                "call": "POST /api/bookings",
+                "does": "Records a booking with status Confirmed for the member and creates an in-app notification 'Class booking confirmed' to the member",
+                "tables": [
+                  "bookings",
+                  "gym_classes",
+                  "accounts",
+                  "in_app_notifications"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When a member cancels their booking before the cancellation deadline, the system shall send an in-app notification \"Class booking cancelled\" to the member.",
+            "steps": [
+              {
+                "call": "POST /api/bookings/{id}/cancel",
+                "does": "Transitions booking status to Cancelled when requested before cancellation deadline hours and creates an in-app notification 'Class booking cancelled' to the member",
+                "tables": [
+                  "bookings",
+                  "gym_classes",
+                  "accounts",
+                  "in_app_notifications"
+                ]
+              }
+            ],
+            "satisfied": true
+          },
+          {
+            "criterion": "When existing confirmed bookings are automatically transitioned to Cancelled due to a trainer cancelling an entire gym class, the system shall send an in-app notification \"Class booking cancelled due to class cancellation\" to the member.",
+            "steps": [
+              {
+                "call": "POST /api/gym_classes/{id}/cancel",
+                "does": "Moves gym class to Cancelled, transitions all confirmed bookings for the class to Cancelled, and creates an in-app notification 'Class booking cancelled due to class cancellation' to each member",
+                "tables": [
+                  "gym_classes",
+                  "bookings",
+                  "in_app_notifications"
+                ]
+              }
+            ],
+            "satisfied": true
+          }
+        ]
+      }
+    }
+  },
+  "flow_fix_tried": []
+}

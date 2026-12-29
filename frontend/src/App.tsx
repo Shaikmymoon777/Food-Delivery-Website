@@ -1,0 +1,26 @@
+import React from 'react';
+import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import { ChangePasswordScreen } from './pages/ChangePasswordScreen.tsx';
+
+const App: React.FC = () => {
+  return (
+    <BrowserRouter>
+      <div className="min-h-screen bg-gray-100">
+        <nav className="bg-white shadow p-4 mb-8">
+          <div className="max-w-7xl mx-auto flex gap-4">
+            <Link to="/" className="text-blue-600 hover:underline">Home</Link>
+            <Link to="/change-password" className="text-blue-600 hover:underline">Change Password</Link>
+          </div>
+        </nav>
+        <main className="max-w-7xl mx-auto px-4">
+          <Routes>
+            <Route path="/" element={<div>Welcome to Gym Class Booking</div>} />
+            <Route path="/change-password" element={<ChangePasswordScreen />} />
+          </Routes>
+        </main>
+      </div>
+    </BrowserRouter>
+  );
+};
+
+export default App;

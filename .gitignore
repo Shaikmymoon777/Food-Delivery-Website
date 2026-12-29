@@ -17,3 +17,14 @@ coverage/
 *.sqlite3
 .vscode/
 .idea/
+
+# Kaizen engine working files (kept on disk, never committed)
+backend_tests/
+backend_logs/
+frontend_tests/
+frontend_logs/
+.build/
+api_doc.md
+*_api_doc.md
+kaizen-observations*.jsonl
+results.xml
