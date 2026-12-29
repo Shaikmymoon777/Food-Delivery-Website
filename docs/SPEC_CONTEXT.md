@@ -11,7 +11,7 @@ _Everything the spec engine used and produced for this project, rendered from wh
 | Requirements | r1 | Mymoon Shaik | 2026-12-29 |
 | Design | r1 | Mymoon Shaik | 2026-12-29 |
 
-**Modules:** 3 · **Stories:** 11 · **Built:** 4 of 11 · **Decisions:** 34
+**Modules:** 3 · **Stories:** 11 · **Built:** 5 of 11 · **Decisions:** 34
 
 ## What it is
 
@@ -166,7 +166,7 @@ As a Member, I want to deactivate or reactivate my account, so that I can manage
 
 #### S-5 — Account Notifications
 
-As a Member, I want to receive email notifications for account events, so that I stay informed about changes to my account. _(priority should, release 2, not built yet; covers FR-005)_
+As a Member, I want to receive email notifications for account events, so that I stay informed about changes to my account. _(priority should, release 2, built in `a81aed6981`; covers FR-005)_
 
 - When the password is changed successfully, the system shall send an email notification to the account owner. — tests TC-5.1
 - When an account is deactivated, the system shall send an email notification to the account owner. — tests TC-5.2

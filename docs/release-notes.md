@@ -8,3 +8,4 @@ _Rendered from the build r1. Do not edit by hand._
 | S-2 | User Profile Management | Passed | bec6b5679e |
 | S-3 | Session and Authentication | Passed | 26a06552c9 |
 | S-4 | Account Deactivation and Reactivation | Passed | 199b75496e |
+| S-5 | Account Notifications | Passed | a81aed6981 |

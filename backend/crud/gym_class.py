@@ -1,0 +1,37 @@
+from sqlalchemy.orm import Session
+from backend.models.gym_class import GymClass
+from datetime import datetime
+
+def create_gym_class(db: Session, trainer_id: int, name: str, description: str | None, start_time: datetime, duration_minutes: int, capacity: int, cancellation_deadline_hours: float) -> GymClass:
+    db_gym_class = GymClass(
+        trainer_id=trainer_id,
+        name=name,
+        description=description,
+        start_time=start_time,
+        duration_minutes=duration_minutes,
+        capacity=capacity,
+        cancellation_deadline_hours=cancellation_deadline_hours,
+        status="Scheduled"
+    )
+    db.add(db_gym_class)
+    db.commit()
+    db.refresh(db_gym_class)
+    return db_gym_class
+
+def get_gym_class_by_id(db: Session, gym_class_id: int) -> GymClass | None:
+    return db.query(GymClass).filter(GymClass.id == gym_class_id).first()
+
+def get_gym_classes(db: Session, start_date: datetime | None = None, end_date: datetime | None = None):
+    query = db.query(GymClass)
+    if start_date:
+        query = query.filter(GymClass.start_time >= start_date)
+    if end_date:
+        query = query.filter(GymClass.start_time <= end_date)
+    return query.order_by(GymClass.id.asc()).all()
+
+def update_gym_class(db: Session, gym_class: GymClass, **kwargs) -> GymClass:
+    for key, value in kwargs.items():
+        setattr(gym_class, key, value)
+    db.commit()
+    db.refresh(gym_class)
+    return gym_class

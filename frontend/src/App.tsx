@@ -4,6 +4,10 @@ import { ChangePasswordScreen } from './pages/ChangePasswordScreen.tsx';
 import { ProfileScreen } from './pages/ProfileScreen.tsx';
 import { EditProfileScreen } from './pages/EditProfileScreen.tsx';
 import { SignInScreen } from './pages/SignInScreen.tsx';
+import { ClassScheduleScreen } from './pages/ClassScheduleScreen.tsx';
+import { CreateClassScreen } from './pages/CreateClassScreen.tsx';
+import { ClassDetailsScreen } from './pages/ClassDetailsScreen.tsx';
+import { EditClassScreen } from './pages/EditClassScreen.tsx';
 
 const App: React.FC = () => {
   return (
@@ -15,6 +19,7 @@ const App: React.FC = () => {
             <Link to="/sign-in" className="text-blue-600 hover:underline">Sign In</Link>
             <Link to="/profile" className="text-blue-600 hover:underline">Profile</Link>
             <Link to="/change-password" className="text-blue-600 hover:underline">Change Password</Link>
+            <Link to="/classes" className="text-blue-600 hover:underline">Classes</Link>
           </div>
         </nav>
         <main className="max-w-7xl mx-auto px-4">
@@ -24,6 +29,10 @@ const App: React.FC = () => {
             <Route path="/profile" element={<ProfileScreen />} />
             <Route path="/profile/edit" element={<EditProfileScreen />} />
             <Route path="/change-password" element={<ChangePasswordScreen />} />
+            <Route path="/classes" element={<ClassScheduleScreen />} />
+            <Route path="/classes/create" element={<CreateClassScreen />} />
+            <Route path="/classes/:id" element={<ClassDetailsScreen />} />
+            <Route path="/classes/:id/edit" element={<EditClassScreen />} />
           </Routes>
         </main>
       </div>

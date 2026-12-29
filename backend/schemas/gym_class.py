@@ -1,0 +1,41 @@
+from datetime import datetime
+from backend.schemas.base import CamelModel
+
+class GymClassCreate(CamelModel):
+    name: str
+    description: str | None = None
+    start_time: datetime
+    duration_minutes: int
+    capacity: int
+    cancellation_deadline_hours: float
+
+class GymClassUpdate(CamelModel):
+    name: str | None = None
+    description: str | None = None
+    start_time: datetime | None = None
+    duration_minutes: int | None = None
+    capacity: int | None = None
+    cancellation_deadline_hours: float | None = None
+
+class GymClassOut(CamelModel):
+    id: int
+    name: str
+    description: str | None = None
+    trainer_id: int
+    start_time: datetime
+    duration_minutes: int
+    capacity: int
+    cancellation_deadline_hours: float
+    status: str
+
+class GymClassDetailOut(CamelModel):
+    id: int
+    name: str
+    description: str | None = None
+    trainer_id: int
+    trainer_name: str
+    start_time: datetime
+    duration_minutes: int
+    capacity: int
+    cancellation_deadline_hours: float
+    status: str
