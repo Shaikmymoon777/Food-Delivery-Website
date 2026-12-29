@@ -1,5 +1,7 @@
 from sqlalchemy.orm import Session
 from backend.models.gym_class import GymClass
+from backend.models.booking import Booking
+from backend.models.user_profile import UserProfile
 from datetime import datetime
 
 def create_gym_class(db: Session, trainer_id: int, name: str, description: str | None, start_time: datetime, duration_minutes: int, capacity: int, cancellation_deadline_hours: float) -> GymClass:
@@ -48,4 +50,12 @@ def get_classes_in_reminder_window(db: Session, now: datetime, window_end: datet
         GymClass.status == "Scheduled",
         GymClass.start_time > now,
         GymClass.start_time <= window_end
+    ).all()
+
+def get_class_attendees(db: Session, gym_class_id: int):
+    return db.query(Booking, UserProfile).join(
+        UserProfile, Booking.member_id == UserProfile.account_id
+    ).filter(
+        Booking.gym_class_id == gym_class_id,
+        Booking.status == "Confirmed"
     ).all()

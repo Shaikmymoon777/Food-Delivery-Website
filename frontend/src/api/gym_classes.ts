@@ -73,3 +73,22 @@ export async function completeGymClass(id: number): Promise<{ id: number; status
     method: 'POST',
   });
 }
+
+export interface Attendee {
+  bookingId: number;
+  memberId: number;
+  memberName: string;
+  bookedAt: string;
+}
+
+export interface GymClassAttendeesOut {
+  gymClassId: number;
+  remainingCapacity: number;
+  attendees: Attendee[];
+}
+
+export async function getClassAttendees(id: number): Promise<GymClassAttendeesOut> {
+  return fetchApi(`/api/gym_classes/${id}/attendees`, {
+    method: 'GET',
+  });
+}

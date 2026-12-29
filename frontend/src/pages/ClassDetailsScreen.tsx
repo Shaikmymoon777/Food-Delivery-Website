@@ -62,6 +62,9 @@ export const ClassDetailsScreen: React.FC = () => {
             <Link to={`/classes/${gymClass.id}/edit`} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
               Edit Class
             </Link>
+            <Link to={`/classes/${gymClass.id}/attendees`} className="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700">
+              View Attendees
+            </Link>
             <button onClick={handleComplete} className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
               Complete Class
             </button>

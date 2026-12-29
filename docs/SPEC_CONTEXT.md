@@ -11,7 +11,7 @@ _Everything the spec engine used and produced for this project, rendered from wh
 | Requirements | r1 | Mymoon Shaik | 2026-12-29 |
 | Design | r1 | Mymoon Shaik | 2026-12-29 |
 
-**Modules:** 3 · **Stories:** 11 · **Built:** 8 of 11 · **Decisions:** 34
+**Modules:** 3 · **Stories:** 11 · **Built:** 9 of 11 · **Decisions:** 34
 
 ## What it is
 
@@ -331,7 +331,7 @@ As a Trainer, I want to receive notifications for class cancellations and upcomi
 
 #### S-9 — Booking Management
 
-As a Member, I want to book and cancel spots in gym classes, so that I can attend classes according to my schedule. _(priority must, release 1, not built yet; covers FR-009)_
+As a Member, I want to book and cancel spots in gym classes, so that I can attend classes according to my schedule. _(priority must, release 1, built in `770d42be22`; covers FR-009)_
 
 - When a member books a spot in a scheduled gym class, the system shall create a Booking with status Confirmed, recording gym_class, member, and booked_at. — tests TC-9.1
 - The system shall present the Class Booking Screen displaying class details and available spots, allowing a member to confirm a booking for an open spot in a scheduled class. — tests TC-9.2

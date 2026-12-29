@@ -44,3 +44,15 @@ class GymClassStatusResponse(CamelModel):
     id: int
     status: str
     message: str
+
+class AttendeeOut(CamelModel):
+    booking_id: int
+    member_id: int
+    member_name: str
+    booked_at: datetime
+
+class GymClassAttendeesOut(CamelModel):
+    gym_class_id: int
+    remaining_capacity: int
+    attendees: list[AttendeeOut]
+

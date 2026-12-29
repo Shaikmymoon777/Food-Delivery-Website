@@ -132,3 +132,33 @@ def complete_class_service(db: Session, current_user: Account, gym_class_id: int
     db.refresh(c)
     
     return {"id": c.id, "status": c.status, "message": "Class completed successfully"}
+
+def get_class_attendees_service(db: Session, current_user: Account, gym_class_id: int):
+    c = get_gym_class_by_id(db, gym_class_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="gym class does not exist")
+        
+    profile = get_user_profile_by_account_id(db, current_user.id)
+    if not profile or c.trainer_id != profile.id:
+        raise HTTPException(status_code=403, detail="trainer is not assigned as the trainer for this gym class")
+        
+    from backend.crud.booking import get_confirmed_attendees_for_class, count_confirmed_bookings
+    
+    attendees_data = get_confirmed_attendees_for_class(db, gym_class_id)
+    confirmed_count = count_confirmed_bookings(db, gym_class_id)
+    
+    attendees = []
+    for booking, user_profile in attendees_data:
+        attendees.append({
+            "booking_id": booking.id,
+            "member_id": booking.member_id,
+            "member_name": user_profile.full_name,
+            "booked_at": booking.booked_at
+        })
+        
+    return {
+        "gym_class_id": gym_class_id,
+        "remaining_capacity": c.capacity - confirmed_count,
+        "attendees": attendees
+    }
+

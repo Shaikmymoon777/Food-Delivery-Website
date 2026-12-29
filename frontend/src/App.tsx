@@ -11,6 +11,7 @@ import { EditClassScreen } from './pages/EditClassScreen.tsx';
 import { NotificationsScreen } from './pages/NotificationsScreen.tsx';
 import { ClassBookingScreen } from './pages/ClassBookingScreen.tsx';
 import { MyBookingsScreen } from './pages/MyBookingsScreen.tsx';
+import { ClassAttendeeListScreen } from './pages/ClassAttendeeListScreen.tsx';
 
 const App: React.FC = () => {
   return (
@@ -39,6 +40,7 @@ const App: React.FC = () => {
             <Route path="/classes/:id" element={<ClassDetailsScreen />} />
             <Route path="/classes/:id/edit" element={<EditClassScreen />} />
             <Route path="/classes/:id/book" element={<ClassBookingScreen />} />
+            <Route path="/classes/:id/attendees" element={<ClassAttendeeListScreen />} />
             <Route path="/my-bookings" element={<MyBookingsScreen />} />
             <Route path="/notifications" element={<NotificationsScreen />} />
           </Routes>

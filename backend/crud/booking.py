@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 from backend.models.booking import Booking
+from backend.models.user_profile import UserProfile
 from datetime import datetime
 
 def create_booking(db: Session, gym_class_id: int, member_id: int, booked_at: datetime) -> Booking:
@@ -46,3 +47,12 @@ def update_booking_status(db: Session, booking: Booking, status: str, cancelled_
     db.commit()
     db.refresh(booking)
     return booking
+
+def get_confirmed_attendees_for_class(db: Session, gym_class_id: int):
+    return db.query(Booking, UserProfile).join(
+        UserProfile, Booking.member_id == UserProfile.account_id
+    ).filter(
+        Booking.gym_class_id == gym_class_id,
+        Booking.status == "Confirmed"
+    ).order_by(Booking.booked_at.asc()).all()
+
