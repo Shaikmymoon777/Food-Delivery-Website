@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { getGymClass, GymClass } from '../api/gym_classes.ts';
+import { getGymClass, GymClass, cancelGymClass, completeGymClass } from '../api/gym_classes.ts';
 
 export const ClassDetailsScreen: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [gymClass, setGymClass] = useState<GymClass | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     const fetchClass = async () => {
@@ -23,6 +24,28 @@ export const ClassDetailsScreen: React.FC = () => {
     fetchClass();
   }, [id]);
 
+  const handleCancel = async () => {
+    try {
+      setActionError('');
+      if (!gymClass) return;
+      const res = await cancelGymClass(gymClass.id);
+      setGymClass({ ...gymClass, status: res.status });
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to cancel class');
+    }
+  };
+
+  const handleComplete = async () => {
+    try {
+      setActionError('');
+      if (!gymClass) return;
+      const res = await completeGymClass(gymClass.id);
+      setGymClass({ ...gymClass, status: res.status });
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to complete class');
+    }
+  };
+
   if (loading) return <div className="p-4">Loading...</div>;
   if (error) return <div className="p-4 text-red-600">{error}</div>;
   if (!gymClass) return <div className="p-4">Class not found</div>;
@@ -32,12 +55,22 @@ export const ClassDetailsScreen: React.FC = () => {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">{gymClass.name}</h1>
         {gymClass.status === 'Scheduled' && (
-          <Link to={`/classes/${gymClass.id}/edit`} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
-            Edit Class
-          </Link>
+          <div className="flex gap-2">
+            <Link to={`/classes/${gymClass.id}/edit`} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+              Edit Class
+            </Link>
+            <button onClick={handleComplete} className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
+              Complete Class
+            </button>
+            <button onClick={handleCancel} className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">
+              Cancel Class
+            </button>
+          </div>
         )}
       </div>
       
+      {actionError && <div className="mb-4 p-3 bg-red-100 text-red-700 rounded">{actionError}</div>}
+
       <div className="bg-white shadow rounded-lg p-6 space-y-4">
         <div>
           <h3 className="text-sm font-medium text-gray-500">Status</h3>

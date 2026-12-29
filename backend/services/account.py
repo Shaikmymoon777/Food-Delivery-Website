@@ -79,6 +79,20 @@ def deactivate_account(db: Session, account: Account):
     update_account_status(db, account, "Deactivated")
     send_account_deactivated_notification(account.email)
     
+    if account.role == "trainer":
+        from backend.crud.user_profile import get_user_profile_by_account_id
+        from backend.services.gym_class import cancel_class_service
+        from datetime import datetime, timezone
+        profile = get_user_profile_by_account_id(db, account.id)
+        if profile:
+            from backend.crud.gym_class import get_upcoming_classes_by_trainer
+            upcoming_classes = get_upcoming_classes_by_trainer(db, profile.id, datetime.now(timezone.utc))
+            for c in upcoming_classes:
+                try:
+                    cancel_class_service(db, account, c.id)
+                except Exception:
+                    pass
+    
     return {"id": account.id, "status": "Deactivated", "message": "Account deactivated successfully"}
 
 def reactivate_account(db: Session, email: str, password: str):

@@ -61,3 +61,15 @@ export async function updateGymClass(id: number, data: GymClassUpdate): Promise<
     body: JSON.stringify(data),
   });
 }
+
+export async function cancelGymClass(id: number): Promise<{ id: number; status: string; message: string }> {
+  return fetchApi(`/api/gym_classes/${id}/cancel`, {
+    method: 'POST',
+  });
+}
+
+export async function completeGymClass(id: number): Promise<{ id: number; status: string; message: string }> {
+  return fetchApi(`/api/gym_classes/${id}/complete`, {
+    method: 'POST',
+  });
+}

@@ -39,3 +39,8 @@ class GymClassDetailOut(CamelModel):
     capacity: int
     cancellation_deadline_hours: float
     status: str
+
+class GymClassStatusResponse(CamelModel):
+    id: int
+    status: str
+    message: str

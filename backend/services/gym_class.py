@@ -92,3 +92,76 @@ def update_class_service(db: Session, current_user: Account, gym_class_id: int, 
             raise HTTPException(status_code=400, detail="cancellationDeadlineHours is not null and cancellationDeadlineHours < 0")
             
     return update_gym_class(db, c, **update_data)
+
+def cancel_class_service(db: Session, current_user: Account, gym_class_id: int):
+    c = get_gym_class_by_id(db, gym_class_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="gym_class not found")
+        
+    profile = get_user_profile_by_account_id(db, current_user.id)
+    if not profile or c.trainer_id != profile.id:
+        raise HTTPException(status_code=403, detail="gym_class.trainer_id != caller profile id")
+        
+    if c.status != "Scheduled":
+        raise HTTPException(status_code=409, detail="gym_class.status != Scheduled")
+        
+    c.status = "Cancelled"
+    db.commit()
+    db.refresh(c)
+    
+    now = datetime.now(timezone.utc)
+    
+    try:
+        members = db.execute(
+            text("SELECT member_id FROM bookings WHERE gym_class_id = :gym_class_id AND status = 'Confirmed'"),
+            {"gym_class_id": gym_class_id}
+        ).fetchall()
+        
+        db.execute(
+            text("UPDATE bookings SET status = 'Cancelled', cancelled_at = :now WHERE gym_class_id = :gym_class_id AND status = 'Confirmed'"),
+            {"now": now, "gym_class_id": gym_class_id}
+        )
+        
+        db.execute(
+            text("INSERT INTO in_app_notifications (user_id, title, content, created_at) VALUES (:user_id, :title, :content, :created_at)"),
+            {
+                "user_id": profile.account_id,
+                "title": "notify_trainer_class_cancelled",
+                "content": "notify_trainer_class_cancelled",
+                "created_at": now
+            }
+        )
+        
+        for member in members:
+            db.execute(
+                text("INSERT INTO in_app_notifications (user_id, title, content, created_at) VALUES (:user_id, :title, :content, :created_at)"),
+                {
+                    "user_id": member[0],
+                    "title": "class_booking_cancelled_due_to_class_cancellation",
+                    "content": "class_booking_cancelled_due_to_class_cancellation",
+                    "created_at": now
+                }
+            )
+        db.commit()
+    except Exception:
+        db.rollback()
+        
+    return {"id": c.id, "status": c.status, "message": "Class cancelled successfully"}
+
+def complete_class_service(db: Session, current_user: Account, gym_class_id: int):
+    c = get_gym_class_by_id(db, gym_class_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="gym_class not found")
+        
+    profile = get_user_profile_by_account_id(db, current_user.id)
+    if not profile or c.trainer_id != profile.id:
+        raise HTTPException(status_code=403, detail="gym_class.trainer_id != caller profile id")
+        
+    if c.status != "Scheduled":
+        raise HTTPException(status_code=409, detail="gym_class.status != Scheduled")
+        
+    c.status = "Completed"
+    db.commit()
+    db.refresh(c)
+    
+    return {"id": c.id, "status": c.status, "message": "Class completed successfully"}

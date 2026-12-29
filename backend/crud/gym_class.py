@@ -35,3 +35,10 @@ def update_gym_class(db: Session, gym_class: GymClass, **kwargs) -> GymClass:
     db.commit()
     db.refresh(gym_class)
     return gym_class
+
+def get_upcoming_classes_by_trainer(db: Session, trainer_id: int, now: datetime) -> list[GymClass]:
+    return db.query(GymClass).filter(
+        GymClass.trainer_id == trainer_id,
+        GymClass.status == "Scheduled",
+        GymClass.start_time > now
+    ).all()

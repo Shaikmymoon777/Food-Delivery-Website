@@ -11,7 +11,7 @@ _Everything the spec engine used and produced for this project, rendered from wh
 | Requirements | r1 | Mymoon Shaik | 2026-12-29 |
 | Design | r1 | Mymoon Shaik | 2026-12-29 |
 
-**Modules:** 3 · **Stories:** 11 · **Built:** 5 of 11 · **Decisions:** 34
+**Modules:** 3 · **Stories:** 11 · **Built:** 6 of 11 · **Decisions:** 34
 
 ## What it is
 
@@ -233,7 +233,7 @@ As a Member, I want to receive email notifications for account events, so that I
 
 #### S-6 — Gym Class Management
 
-As a Trainer, I want to create and manage gym classes, so that members can browse schedules and view class details. _(priority must, release 1, not built yet; covers FR-006)_
+As a Trainer, I want to create and manage gym classes, so that members can browse schedules and view class details. _(priority must, release 1, built in `96224e0783`; covers FR-006)_
 
 - When a trainer creates a gym class via the Create Class Screen, the system shall record its name, description, assigned trainer, start time, duration in minutes, capacity, and cancellation deadline in hours, setting its status to Scheduled. — tests TC-6.1
 - When a user views the Class Schedule Screen, the system shall display upcoming scheduled gym classes filtered by date and time. — tests TC-6.2
