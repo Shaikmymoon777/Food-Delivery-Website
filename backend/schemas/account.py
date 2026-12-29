@@ -32,3 +32,12 @@ class AccountOut(CamelModel):
     role: str
     status: str
     created_at: datetime
+
+class AccountReactivateRequest(CamelModel):
+    email: str
+    password: str
+
+class AccountStatusResponse(CamelModel):
+    id: int
+    status: str
+    message: str

@@ -11,7 +11,7 @@ _Everything the spec engine used and produced for this project, rendered from wh
 | Requirements | r1 | Mymoon Shaik | 2026-12-29 |
 | Design | r1 | Mymoon Shaik | 2026-12-29 |
 
-**Modules:** 3 · **Stories:** 11 · **Built:** 2 of 11 · **Decisions:** 34
+**Modules:** 3 · **Stories:** 11 · **Built:** 3 of 11 · **Decisions:** 34
 
 ## What it is
 
@@ -141,7 +141,7 @@ As a Member, I want to view and edit my profile details, so that my personal inf
 
 #### S-3 — Session and Authentication
 
-As a Member, I want to sign in and sign out of the mobile app, so that I can access my account securely. _(priority must, release 1, not built yet; covers FR-003)_
+As a Member, I want to sign in and sign out of the mobile app, so that I can access my account securely. _(priority must, release 1, built in `26a06552c9`; covers FR-003)_
 
 - When a user submits a valid email address and password on the Sign In Screen, the system shall establish an active session with an account reference, session token, creation date and time, and expiration date and time. — tests TC-3.1
 - The system shall require users to authenticate using a valid email address and password to sign into the system. — tests TC-3.2

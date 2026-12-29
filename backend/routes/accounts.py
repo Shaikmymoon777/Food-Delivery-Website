@@ -5,11 +5,11 @@ from backend.schemas.account import (
     AccountRegister, AccountTrainer, AccountUpdate,
     PasswordResetRequest, PasswordResetResponse,
     ChangePasswordRequest, ChangePasswordResponse,
-    AccountOut
+    AccountOut, AccountReactivateRequest, AccountStatusResponse
 )
 from backend.services.account import (
     register_account, provision_trainer, update_account,
-    reset_password, change_password
+    reset_password, change_password, deactivate_account, reactivate_account
 )
 from backend.utils.auth import get_current_user, require_trainer
 from backend.models.account import Account
@@ -72,3 +72,28 @@ def change_password_route(
         raise HTTPException(status_code=403, detail="account.id != caller.id")
     
     return change_password(db, account, request.current_password, request.new_password)
+
+@router.post("/{id}/deactivate", response_model=AccountStatusResponse, status_code=status.HTTP_200_OK)
+def deactivate_account_route(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user: Account = Depends(get_current_user)
+):
+    from backend.crud.account import get_account_by_id
+    account = get_account_by_id(db, id)
+    if not account:
+        raise HTTPException(status_code=404, detail="account.id != path.id")
+    if account.id != current_user.id:
+        raise HTTPException(status_code=403, detail="account.id != caller.id")
+    
+    return deactivate_account(db, account)
+
+@router.post("/reactivate", response_model=AccountStatusResponse, status_code=status.HTTP_200_OK)
+def reactivate_account_route(
+    request: AccountReactivateRequest,
+    db: Session = Depends(get_db)
+):
+    if not request.email or not request.password:
+        raise HTTPException(status_code=400, detail="request.email is empty or request.password is empty")
+    
+    return reactivate_account(db, request.email, request.password)

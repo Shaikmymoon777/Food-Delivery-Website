@@ -22,3 +22,13 @@ def create_account(db: Session, email: str, password_hash: str, role: str) -> Ac
     db.commit()
     db.refresh(db_account)
     return db_account
+
+def update_account_status(db: Session, account: Account, status: str) -> Account:
+    account.status = status
+    if status == "Deactivated":
+        account.is_active = False
+    elif status == "Active":
+        account.is_active = True
+    db.commit()
+    db.refresh(account)
+    return account

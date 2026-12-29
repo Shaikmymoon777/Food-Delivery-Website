@@ -42,3 +42,16 @@ export async function changePassword(id: number, data: any): Promise<{ id: numbe
     body: JSON.stringify(data),
   });
 }
+
+export async function deactivateAccount(id: number): Promise<{ id: number; status: string; message: string }> {
+  return fetchApi(`/api/accounts/${id}/deactivate`, {
+    method: 'POST',
+  });
+}
+
+export async function reactivateAccount(data: any): Promise<{ id: number; status: string; message: string }> {
+  return fetchApi('/api/accounts/reactivate', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}

@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getUserProfile, UserProfileWithRole } from '../api/user_profiles.ts';
 import { deleteSession } from '../api/sessions.ts';
+import { deactivateAccount } from '../api/accounts.ts';
 
 export const ProfileScreen: React.FC = () => {
   const [profile, setProfile] = useState<UserProfileWithRole | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [deactivating, setDeactivating] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -42,6 +44,21 @@ export const ProfileScreen: React.FC = () => {
       localStorage.removeItem('sessionId');
       localStorage.removeItem('profileId');
       navigate('/sign-in');
+    }
+  };
+
+  const handleDeactivate = async () => {
+    if (!profile) return;
+    if (!window.confirm('Are you sure you want to deactivate your account?')) return;
+    
+    setDeactivating(true);
+    setError('');
+    try {
+      await deactivateAccount(profile.accountId);
+      await handleSignOut();
+    } catch (err: any) {
+      setError(err.message || 'Failed to deactivate account');
+      setDeactivating(false);
     }
   };
 
@@ -82,6 +99,13 @@ export const ProfileScreen: React.FC = () => {
             className="bg-gray-200 text-gray-800 px-4 py-2 rounded hover:bg-gray-300"
           >
             Sign Out
+          </button>
+          <button
+            onClick={handleDeactivate}
+            disabled={deactivating}
+            className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50 ml-auto"
+          >
+            {deactivating ? 'Deactivating...' : 'Deactivate Account'}
           </button>
         </div>
       </div>
