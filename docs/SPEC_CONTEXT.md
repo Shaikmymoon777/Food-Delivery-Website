@@ -11,7 +11,7 @@ _Everything the spec engine used and produced for this project, rendered from wh
 | Requirements | r1 | Mymoon Shaik | 2026-12-29 |
 | Design | r1 | Mymoon Shaik | 2026-12-29 |
 
-**Modules:** 3 · **Stories:** 11 · **Built:** 3 of 11 · **Decisions:** 34
+**Modules:** 3 · **Stories:** 11 · **Built:** 4 of 11 · **Decisions:** 34
 
 ## What it is
 
@@ -156,7 +156,7 @@ As a Member, I want to sign in and sign out of the mobile app, so that I can acc
 
 #### S-4 — Account Deactivation and Reactivation
 
-As a Member, I want to deactivate or reactivate my account, so that I can manage my membership status. _(priority should, release 2, not built yet; covers FR-004)_
+As a Member, I want to deactivate or reactivate my account, so that I can manage my membership status. _(priority should, release 2, built in `199b75496e`; covers FR-004)_
 
 - When the account owner decides to deactivate or close their account, the system shall move the Account from Active to Deactivated. — tests TC-4.1
 - If the Account is not Active, then the system shall refuse with 409. — tests TC-4.2
