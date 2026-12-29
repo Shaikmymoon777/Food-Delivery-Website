@@ -42,3 +42,10 @@ def get_upcoming_classes_by_trainer(db: Session, trainer_id: int, now: datetime)
         GymClass.status == "Scheduled",
         GymClass.start_time > now
     ).all()
+
+def get_classes_in_reminder_window(db: Session, now: datetime, window_end: datetime) -> list[GymClass]:
+    return db.query(GymClass).filter(
+        GymClass.status == "Scheduled",
+        GymClass.start_time > now,
+        GymClass.start_time <= window_end
+    ).all()

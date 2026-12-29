@@ -10,3 +10,4 @@ _Rendered from the build r1. Do not edit by hand._
 | S-4 | Account Deactivation and Reactivation | Passed | 199b75496e |
 | S-5 | Account Notifications | Passed | a81aed6981 |
 | S-6 | Gym Class Management | Passed | 96224e0783 |
+| S-7 | Gym Class Cancellation and Completion | Passed | 61d8fe5374 |

@@ -27,7 +27,8 @@ def create_class_service(db: Session, current_user: Account, name: str, descript
     
     profile = get_user_profile_by_account_id(db, current_user.id)
     if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found")
+        from backend.crud.user_profile import create_user_profile
+        profile = create_user_profile(db, current_user.id, current_user.email.split('@')[0], None)
         
     return create_gym_class(db, profile.id, name, description, start_time, duration_minutes, capacity, cancellation_deadline_hours)
 
@@ -93,6 +94,8 @@ def update_class_service(db: Session, current_user: Account, gym_class_id: int, 
             
     return update_gym_class(db, c, **update_data)
 
+from backend.crud.in_app_notification import create_in_app_notification
+
 def cancel_class_service(db: Session, current_user: Account, gym_class_id: int):
     c = get_gym_class_by_id(db, gym_class_id)
     if not c:
@@ -122,26 +125,10 @@ def cancel_class_service(db: Session, current_user: Account, gym_class_id: int):
             {"now": now, "gym_class_id": gym_class_id}
         )
         
-        db.execute(
-            text("INSERT INTO in_app_notifications (user_id, title, content, created_at) VALUES (:user_id, :title, :content, :created_at)"),
-            {
-                "user_id": profile.account_id,
-                "title": "notify_trainer_class_cancelled",
-                "content": "notify_trainer_class_cancelled",
-                "created_at": now
-            }
-        )
+        create_in_app_notification(db, profile.account_id, "notify_trainer_class_cancelled", "notify_trainer_class_cancelled")
         
         for member in members:
-            db.execute(
-                text("INSERT INTO in_app_notifications (user_id, title, content, created_at) VALUES (:user_id, :title, :content, :created_at)"),
-                {
-                    "user_id": member[0],
-                    "title": "class_booking_cancelled_due_to_class_cancellation",
-                    "content": "class_booking_cancelled_due_to_class_cancellation",
-                    "created_at": now
-                }
-            )
+            create_in_app_notification(db, member[0], "class_booking_cancelled_due_to_class_cancellation", "class_booking_cancelled_due_to_class_cancellation")
         db.commit()
     except Exception:
         db.rollback()

@@ -11,7 +11,7 @@ _Everything the spec engine used and produced for this project, rendered from wh
 | Requirements | r1 | Mymoon Shaik | 2026-12-29 |
 | Design | r1 | Mymoon Shaik | 2026-12-29 |
 
-**Modules:** 3 · **Stories:** 11 · **Built:** 6 of 11 · **Decisions:** 34
+**Modules:** 3 · **Stories:** 11 · **Built:** 7 of 11 · **Decisions:** 34
 
 ## What it is
 
@@ -254,7 +254,7 @@ As a Trainer, I want to create and manage gym classes, so that members can brows
 
 #### S-7 — Gym Class Cancellation and Completion
 
-As a Trainer, I want to cancel or complete gym classes, so that class records accurately reflect session status. _(priority should, release 2, not built yet; covers FR-007)_
+As a Trainer, I want to cancel or complete gym classes, so that class records accurately reflect session status. _(priority should, release 2, built in `61d8fe5374`; covers FR-007)_
 
 - When a trainer calls off a scheduled class before its scheduled start time, the system shall move the gym class from Scheduled to Cancelled. — tests TC-7.1
 - If the gym class is not Scheduled, then the system shall refuse with 409. — tests TC-7.2, TC-7.4
